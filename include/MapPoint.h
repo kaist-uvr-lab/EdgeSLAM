@@ -8,6 +8,7 @@
 #include <ConcurrentSet.h>
 #include <ConcurrentMap.h>
 #include <atomic>
+#include <AbstractData.h>
 
 class Confidence;
 
@@ -40,13 +41,14 @@ namespace EdgeSLAM {
 
 	private:
 	};
-	class MapPoint
+	class MapPoint : public BaseSLAM::AbstractData
 	{
 	public:
 		MapPoint(const cv::Mat &Pos, KeyFrame* pRefKF, Map* pMap, long long _ts);
 		//MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF);
 		virtual ~MapPoint();
 
+		void Update(){}
 		void SetWorldPos(const cv::Mat &Pos);
 		cv::Mat GetWorldPos();
 
@@ -69,8 +71,6 @@ namespace EdgeSLAM {
 		bool IsInBox(ObjectBoundingBox* pKF);
 
 		void SetBadFlag();
-		bool isBad();
-
 		void Replace(MapPoint* pMP);
 		MapPoint* GetReplaced();
 
@@ -157,7 +157,7 @@ namespace EdgeSLAM {
 		int mnFound;
 
 		// Bad flag (we do not currently erase MapPoint from memory)
-		bool mbBad;
+		std::atomic<bool> mbBad;
 		MapPoint* mpReplaced;
 
 		// Scale invariance distances

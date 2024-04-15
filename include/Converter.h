@@ -5,9 +5,12 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
 
-#include<Eigen/Dense>
-#include"g2o/types/types_six_dof_expmap.h"
-#include"g2o/types/types_seven_dof_expmap.h"
+#include <Eigen/Dense>
+//#include "g2o/types/types_six_dof_expmap.h"
+//#include "g2o/types/types_seven_dof_expmap.h"
+#include "g2o/types/sba/types_six_dof_expmap.h"
+#include "g2o/types/sim3/types_seven_dof_expmap.h"
+
 
 namespace EdgeSLAM {
 	class Converter

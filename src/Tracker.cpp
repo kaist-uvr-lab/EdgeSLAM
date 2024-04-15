@@ -243,6 +243,8 @@ namespace EdgeSLAM{
 		std::cout << "OXR create with prev frame " << nMap <<" "<<nMatch << std::endl;
 	}
 
+	//현재 이용안함.
+	//전체적인 코드 수정 필요
 	KeyFrame* prevKF = nullptr;
 	void Tracker::TrackWithKnownPose(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, double ts) {
 		auto pUser = system->GetUser(user);
@@ -811,10 +813,6 @@ namespace EdgeSLAM{
 			if (pUser->mbMapping && pUser->mpRefKF) {
 				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
 					Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
-					pUser->mbNewKF = true;
-					//Segmentator::RequestSegmentation(pUser->userName, frame->mnFrameID);
-					//Segmentator::RequestObjectDetection(pUser->userName, frame->mnFrameID);
-					//system->RequestTime.Update(id, std::chrono::high_resolution_clock::now());
 				}
 			}
  		}
@@ -1186,6 +1184,7 @@ namespace EdgeSLAM{
 		pKF->sourceName = user->userName;
 		pKF->mbSendLocalMap = user->mbBaseLocalMap;
 		user->mpRefKF = pKF;
+		user->mbNewKF = true;
 		user->mnLastKeyFrameID = cur->mnFrameID;
 		pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, pKF);
 		map->SetNotStop(false);
@@ -1296,6 +1295,9 @@ namespace EdgeSLAM{
 		totaldata.at<float>(1) = 1.0;
 		totaldata.at<float>(0) = 2.0;
 		
+		bool bTracking = pUser->mbDeviceTracking;
+		float s = pUser->ScaleFactor;
+
 		auto mapSynchedMPs = pUser->mapLastSyncedMPs.Get();
 		auto mapSendedMPs = pUser->mapLastSendedMPs.Get();
 
@@ -1372,6 +1374,8 @@ namespace EdgeSLAM{
 				pUser->mapLastSendedMPs.Update(pMPi->mnId, id);
 
 				auto mp = pMPi->GetWorldPos();
+				/*if (!bTracking)
+					mp *= s;*/
 				cv::Mat temp2 = cv::Mat::zeros(5, 1, CV_32FC1);
 				int nmpidx = 0;
 				temp2.at<float>(nmpidx++) = fID;
@@ -1393,6 +1397,8 @@ namespace EdgeSLAM{
 	}
 	void Tracker::GenerateLocalMapForSync(EdgeSLAM::SLAM* SLAM, EdgeSLAM::User* pUser, cv::Mat& totaldata, int id, long long ts){
 
+		bool bTracking = pUser->mbDeviceTracking;
+		float s = pUser->ScaleFactor;
 		auto mapSynchedMPs = pUser->mapLastSyncedMPs.Get();
 		auto spLocalKFs = pUser->mSetLocalKeyFrames.Get();
 		auto vpLocalKFs = std::vector<EdgeSLAM::KeyFrame*>(spLocalKFs.begin(), spLocalKFs.end());
@@ -1450,8 +1456,11 @@ namespace EdgeSLAM{
 					temp.at<float>(0) = id;
 					temp.at<float>(1) = minDist;
 					temp.at<float>(2) = maxDist;
+					cv::Mat X = pMPi->GetWorldPos();
+					/*if (!bTracking)
+						X *= s;*/
 					data.push_back(temp);
-					data.push_back(pMPi->GetWorldPos());
+					data.push_back(X);
 					data.push_back(pMPi->GetNormal());
 					data.push_back(converted);
 					nUpdated++;

@@ -5,6 +5,7 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
 #include <mutex>
+#include <ConcurrentMap.h>
 
 namespace EdgeSLAM {
 	class SLAM;
@@ -44,6 +45,13 @@ namespace EdgeSLAM {
 		cv::Mat mVisPoseGraph;
 		cv::Point2f mVisMidPt, mVisPrevPt;
 		cv::Size mSizeOutputImg;
+	public:
+		//map에 데이터 등록
+		void RegisterVisualData(std::string keyword, const cv::Mat& data)
+		{
+			mapVisDatas.Update(keyword, data.clone());
+		}
+		ConcurrentMap<std::string, cv::Mat> mapVisDatas;
 	private:
 		cv::Point2f ConvertVisPt(cv::Mat T, cv::Mat x3D);
 		std::vector<cv::Mat> mvOutputImgs;

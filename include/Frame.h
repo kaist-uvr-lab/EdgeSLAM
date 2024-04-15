@@ -9,6 +9,7 @@
 //#include "DBoW2/FeatureVector.h"
 //#include <ORBVocabulary.h>
 #include <mutex>
+#include <AbstractFrame.h>
 
 namespace EdgeSLAM {
 
@@ -24,7 +25,7 @@ namespace EdgeSLAM {
 	class FeatureTracker;
 	class MapPoint;
 	class TrackPoint;
-	class Frame {
+	class Frame : public BaseSLAM::AbstractFrame{
 	public:
 		Frame();
 		Frame(const Frame &src);
@@ -32,6 +33,9 @@ namespace EdgeSLAM {
 		Frame(cv::Mat img, Camera* pCam, int id, double time_stamp = 0.0);
 		virtual ~Frame();
 	public:
+		bool isBad(){
+			return mbBad;
+		}
 		bool is_in_frustum(MapPoint* pMP, TrackPoint* pTP, float viewingCosLimit);
 		bool is_in_frustum(MapPoint* pMP, float viewingCosLimit);
 		bool is_in_image(float x, float y, float z = 1.0);

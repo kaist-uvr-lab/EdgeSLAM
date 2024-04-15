@@ -6,6 +6,7 @@
 #include <ObjectFrame.h>
 #include <User.h>
 #include <Segmentator.h>
+#include <unordered_set>
 
 namespace EdgeSLAM {
 	Visualizer::Visualizer() {
@@ -360,6 +361,29 @@ namespace EdgeSLAM {
 					}
 				}
 				{
+					std::string keyword = "MapLines";
+					if (mapVisDatas.Count(keyword)) {
+						cv::Mat lineDatas = mapVisDatas.Get(keyword);
+						for (int i = 0, iend = lineDatas.rows / 2; i < iend; i++) {
+							cv::Mat tpt1 = lineDatas.row(2*i);
+							cv::Mat tpt2 = lineDatas.row(2 * i+1);
+
+							cv::Mat pt1 = (cv::Mat_<float>(2, 1, CV_32F) << tpt1.at<float>(mnAxis1) * mnVisScale, tpt1.at<float>(mnAxis2) * mnVisScale);
+							cv::Mat pt2 = (cv::Mat_<float>(2, 1, CV_32F) << tpt2.at<float>(mnAxis1) * mnVisScale, tpt2.at<float>(mnAxis2) * mnVisScale);
+
+							cv::Mat aaa1 = T * pt1;
+							cv::Mat aaa2 = T * pt2;
+
+							cv::Point2f linePt1(aaa1);
+							cv::Point2f linePt2(aaa2);
+							linePt1 += mVisMidPt;
+							linePt2 += mVisMidPt;
+							cv::line(tempVis, linePt1, linePt2, cv::Scalar(255, 0, 0), 1);
+							
+						}
+					}
+				}
+				{
 					{
 						std::map<int, cv::Mat> contentDatas;
 						if (mpSystem->TemporalDatas2.Count("OXRMAP"))
@@ -556,16 +580,29 @@ namespace EdgeSLAM {
 						std::map<int, cv::Mat> contentDatas;
 						if (mpSystem->TemporalDatas2.Count("dynamic2"))
 							contentDatas = mpSystem->TemporalDatas2.Get("dynamic2");
+						cv::RNG rng(12345);
 						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
 							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T * tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 5, cv::Scalar(0, 255, 255), -1);
+							cv::Mat x3D = contentDatas[id];
+							//cv::Scalar color(rng.uniform(0, 255), rng.uniform(0, 255), rng.uniform(0, 255));
+							cv::Scalar color;
+							if (id == 0)
+								color = cv::Scalar(0, 0, 255);
+							if (id == 1)
+								color = cv::Scalar(255, 0, 0);
+							if (id == 2)
+								color = cv::Scalar(0, 255, 0);
+							for (int i = 0, iend = x3D.cols; i < iend; i++) {
+								cv::Mat tempX = x3D.col(i);
+								cv::Point2f tpt = cv::Point2f(tempX.at<float>(mnAxis1) * mnVisScale, tempX.at<float>(mnAxis2) * mnVisScale);
+								cv::Mat tempPt(tpt);
+								cv::Mat aaa = T * tempPt;
+								tpt.x = aaa.at<float>(0);
+								tpt.y = aaa.at<float>(1);
+								tpt += mVisMidPt;
+								cv::circle(tempVis, tpt, 3, color, -1);
+							}
+							
 						}
 					}
 					{
@@ -823,11 +860,83 @@ namespace EdgeSLAM {
 						//좌표계 정합용 트라젝토리
 						auto vecServerPose = user->MapServerTrajectories.Get();
 						auto vecDevicePose = user->MapDeviceTrajectories.Get();
-						int max1 = -1;
+
+						{
+							auto vecADevicePose = user->MapAlignedDeviceTrajectories.Get();
+							for (auto jter = vecADevicePose.begin(), jend = vecADevicePose.end(); jter != jend; jter++) {
+								int fid = jter->first;
+								cv::Mat t = jter->second;
+								/*cv::Mat R = T2.rowRange(0, 3).colRange(0, 3);
+								cv::Mat t = T2.rowRange(0, 3).col(3);*/
+								cv::Point2f pt1 = cv::Point2f(t.at<float>(mnAxis1) * mnVisScale, t.at<float>(mnAxis2) * mnVisScale);
+								cv::Mat tempPt(pt1);
+								cv::Mat aaa = T * tempPt;
+								pt1.x = aaa.at<float>(0);
+								pt1.y = aaa.at<float>(1);
+								pt1 += mVisMidPt;
+								cv::circle(tempVis, pt1, 2, cv::Scalar(255, 0, 255));
+
+							}
+						}
+						
 						float uscale = 1.0;
 						if (user->ScaleFactor > 0.1)
 							uscale = user->ScaleFactor;
-						for (auto jter = vecServerPose.begin(), jend = vecServerPose.end(); jter != jend; jter++) {
+
+						std::vector<int> vec1, vec2, res_inter;
+						for (auto iter = vecServerPose.begin(), iend = vecServerPose.end(); iter != iend; iter++) {
+							vec1.push_back(iter->first);
+						}
+						std::unordered_set<int> m(vec1.begin(), vec1.end());
+						for (auto iter = vecDevicePose.begin(), iend = vecDevicePose.end(); iter != iend; iter++) {
+							vec2.push_back(iter->first);
+						}
+						for (auto a : vec2) {
+							if (m.count(a)) {
+								res_inter.push_back(a);
+								m.erase(a);
+							}
+						}
+
+						int max1 = -1;
+						int max2 = -1;
+						/*for (int i = 0, iend = res_inter.size(); i < iend; i++) {
+							int id = res_inter[i];
+							{
+								cv::Mat T2 = vecServerPose[id];
+								cv::Mat R = T2.rowRange(0, 3).colRange(0, 3);
+								cv::Mat t = T2.rowRange(0, 3).col(3) * uscale;
+								cv::Point2f pt1 = cv::Point2f(t.at<float>(mnAxis1) * mnVisScale, t.at<float>(mnAxis2) * mnVisScale);
+								cv::Mat tempPt(pt1);
+								cv::Mat aaa = T * tempPt;
+								pt1.x = aaa.at<float>(0);
+								pt1.y = aaa.at<float>(1);
+								pt1 += mVisMidPt;
+								cv::circle(tempVis, pt1, 2, cv::Scalar(255, 0, 255), -1);
+
+								if (id > max1) {
+									max1 = id;
+								}
+							}
+							{
+								cv::Mat T2 = vecDevicePose[id];
+								cv::Mat R = T2.rowRange(0, 3).colRange(0, 3);
+								cv::Mat t = T2.rowRange(0, 3).col(3);
+								cv::Point2f pt1 = cv::Point2f(t.at<float>(mnAxis1) * mnVisScale, t.at<float>(mnAxis2) * mnVisScale);
+								cv::Mat tempPt(pt1);
+								cv::Mat aaa = T * tempPt;
+								pt1.x = aaa.at<float>(0);
+								pt1.y = aaa.at<float>(1);
+								pt1 += mVisMidPt;
+								cv::circle(tempVis, pt1, 2, cv::Scalar(0, 255, 255), -1);
+
+								if (id > max2) {
+									max2 = id;
+								}
+							}
+						}*/
+
+						/*for (auto jter = vecServerPose.begin(), jend = vecServerPose.end(); jter != jend; jter++) {
 							int fid = jter->first;
 							cv::Mat T2 = jter->second;
 							cv::Mat R = T2.rowRange(0, 3).colRange(0, 3);
@@ -840,22 +949,11 @@ namespace EdgeSLAM {
 							pt1 += mVisMidPt;
 							cv::circle(tempVis, pt1, 2, cv::Scalar(255, 0, 255), -1);
 
-							/*cv::Mat directionZ = R.row(2);
-							cv::Point2f dirPtZ = cv::Point2f(directionZ.at<float>(mnAxis1) * mnVisScale / 10.0, directionZ.at<float>(mnAxis2) * mnVisScale / 10.0) + pt1;
-							cv::line(tempVis, pt1, dirPtZ, cv::Scalar(255, 0, 0), 2);
-
-							cv::Mat directionY = R.row(1);
-							cv::Point2f dirPtY = cv::Point2f(directionY.at<float>(mnAxis1) * mnVisScale / 10.0, directionY.at<float>(mnAxis2) * mnVisScale / 10.0) + pt1;
-							cv::line(tempVis, pt1, dirPtY, cv::Scalar(0, 255, 0), 2);
-
-							cv::Mat directionX = R.row(0);
-							cv::Point2f dirPtX1 = pt1 + cv::Point2f(directionX.at<float>(mnAxis1) * mnVisScale / 10.0, directionX.at<float>(mnAxis2) * mnVisScale / 10.0);
-							cv::line(tempVis, pt1, dirPtX1, cv::Scalar(0, 0, 255), 2);*/
 							if (fid > max1) {
 								max1 = fid;
 							}
-						}
-						if (max1 > 0) {
+						}*/
+						/*if (max1 > 0) {
 							cv::Mat T2 = vecServerPose[max1];
 							cv::Mat R = T2.rowRange(0, 3).colRange(0, 3);
 							cv::Mat t = T2.rowRange(0, 3).col(3)*uscale;
@@ -876,8 +974,8 @@ namespace EdgeSLAM {
 							cv::Mat directionX = R.row(0);
 							cv::Point2f dirPtX1 = pt1 + cv::Point2f(directionX.at<float>(mnAxis1) * mnVisScale / 10.0, directionX.at<float>(mnAxis2) * mnVisScale / 10.0);
 							cv::line(tempVis, pt1, dirPtX1, cv::Scalar(0, 0, 255), 2);
-						}
-						int max2 = -1;
+						}*/
+						
 						for(auto jter = vecDevicePose.begin(), jend = vecDevicePose.end(); jter != jend; jter++){
 							int fid = jter->first;
 							cv::Mat T2 = jter->second;
@@ -894,17 +992,7 @@ namespace EdgeSLAM {
 							if (fid > max2) {
 								max2 = fid;
 							}
-							/*cv::Mat directionZ = R.row(2);
-							cv::Point2f dirPtZ = cv::Point2f(directionZ.at<float>(mnAxis1) * mnVisScale / 10.0, directionZ.at<float>(mnAxis2) * mnVisScale / 10.0) + pt1;
-							cv::line(tempVis, pt1, dirPtZ, cv::Scalar(255, 0, 0), 2);
-
-							cv::Mat directionY = R.row(1);
-							cv::Point2f dirPtY = cv::Point2f(directionY.at<float>(mnAxis1) * mnVisScale / 10.0, directionY.at<float>(mnAxis2) * mnVisScale / 10.0) + pt1;
-							cv::line(tempVis, pt1, dirPtY, cv::Scalar(0, 255, 0), 2);
-
-							cv::Mat directionX = R.row(0);
-							cv::Point2f dirPtX1 = pt1 + cv::Point2f(directionX.at<float>(mnAxis1) * mnVisScale / 10.0, directionX.at<float>(mnAxis2) * mnVisScale / 10.0);
-							cv::line(tempVis, pt1, dirPtX1, cv::Scalar(0, 0, 255), 2);*/
+							
 						}
 						if (max2 > 0) {
 							cv::Mat T2 = vecDevicePose[max2];

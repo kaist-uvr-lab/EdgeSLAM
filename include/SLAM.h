@@ -75,6 +75,7 @@ namespace EdgeSLAM {
 		Map* GetMap(std::string name);
 		void RemoveMap(std::string name);
 
+		void RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data);
 		void VisualizeImage(std::string mapName, cv::Mat src, int vid);
 
 		ConcurrentMap<std::string, User*> Users;

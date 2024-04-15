@@ -7,13 +7,20 @@
 #include <LoopCloser.h>
 #include <ObjectFrame.h>
 
+//#include "g2o/solvers/linear_solver_eigen.h"
+//#include "g2o/types/types_six_dof_expmap.h"
+//#include "g2o/solvers/linear_solver_dense.h"
+//#include "g2o/types/types_seven_dof_expmap.h"
+#include <g2o/types/slam3d/vertex_pointxyz.h>
+#include "g2o/solvers/eigen/linear_solver_eigen.h"
+#include "g2o/types/sba/types_six_dof_expmap.h"
+#include "g2o/solvers/dense/linear_solver_dense.h"
+#include "g2o/types/sim3/types_seven_dof_expmap.h"
+
 #include "g2o/core/block_solver.h"
+#include <g2o/solvers/csparse/linear_solver_csparse.h>
 #include "g2o/core/optimization_algorithm_levenberg.h"
-#include "g2o/solvers/linear_solver_eigen.h"
-#include "g2o/types/types_six_dof_expmap.h"
 #include "g2o/core/robust_kernel_impl.h"
-#include "g2o/solvers/linear_solver_dense.h"
-#include "g2o/types/types_seven_dof_expmap.h"
 
 namespace EdgeSLAM {
 	void Optimizer::GlobalBundleAdjustemnt(Map* pMap, int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust)
@@ -31,14 +38,13 @@ namespace EdgeSLAM {
 		vbNotIncludedMP.resize(vpMP.size());
 
 		g2o::SparseOptimizer optimizer;
-		g2o::BlockSolver_6_3::LinearSolverType * linearSolver;
-
-		linearSolver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
-
-		g2o::BlockSolver_6_3 * solver_ptr = new g2o::BlockSolver_6_3(linearSolver);
-
-		g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
-		optimizer.setAlgorithm(solver);
+		//g2o::BlockSolver_6_3::LinearSolverType * linearSolver = linearSolver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
+		//g2o::BlockSolver_6_3 * solver_ptr = new g2o::BlockSolver_6_3(linearSolver);
+		
+		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
+		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
+		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		optimizer.setAlgorithm(algorithm);
 
 		if (pbStopFlag)
 			optimizer.setForceStopFlag(pbStopFlag);
@@ -68,7 +74,8 @@ namespace EdgeSLAM {
 			MapPoint* pMP = vpMP[i];
 			if (pMP->isBad())
 				continue;
-			g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
+			//g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
+			g2o::VertexPointXYZ* vPoint = new g2o::VertexPointXYZ();
 			vPoint->setEstimate(Converter::toVector3d(pMP->GetWorldPos()));
 			const int id = pMP->mnId + maxKFid + 1;
 			vPoint->setId(id);
@@ -163,7 +170,7 @@ namespace EdgeSLAM {
 
 			if (pMP->isBad())
 				continue;
-			g2o::VertexSBAPointXYZ* vPoint = static_cast<g2o::VertexSBAPointXYZ*>(optimizer.vertex(pMP->mnId + maxKFid + 1));
+			g2o::VertexPointXYZ* vPoint = static_cast<g2o::VertexPointXYZ*>(optimizer.vertex(pMP->mnId + maxKFid + 1));
 
 			if (nLoopKF == 0)
 			{
@@ -185,12 +192,10 @@ namespace EdgeSLAM {
 		g2o::SparseOptimizer optimizer;
 		g2o::BlockSolver_6_3::LinearSolverType * linearSolver;
 
-		linearSolver = new g2o::LinearSolverDense<g2o::BlockSolver_6_3::PoseMatrixType>();
-
-		g2o::BlockSolver_6_3 * solver_ptr = new g2o::BlockSolver_6_3(linearSolver);
-
-		g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
-		optimizer.setAlgorithm(solver);
+		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
+		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
+		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		optimizer.setAlgorithm(algorithm);
 
 		int nInitialCorrespondences = 0;
 
@@ -380,14 +385,10 @@ namespace EdgeSLAM {
 
 		// Setup optimizer
 		g2o::SparseOptimizer optimizer;
-		g2o::BlockSolver_6_3::LinearSolverType * linearSolver;
-
-		linearSolver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
-
-		g2o::BlockSolver_6_3 * solver_ptr = new g2o::BlockSolver_6_3(linearSolver);
-
-		g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
-		optimizer.setAlgorithm(solver);
+		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
+		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
+		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		optimizer.setAlgorithm(algorithm);
 
 		if (pbStopFlag)
 			optimizer.setForceStopFlag(pbStopFlag);
@@ -437,7 +438,7 @@ namespace EdgeSLAM {
 		for (std::list<MapPoint*>::iterator lit = lLocalMapPoints.begin(), lend = lLocalMapPoints.end(); lit != lend; lit++)
 		{
 			MapPoint* pMP = *lit;
-			g2o::VertexSBAPointXYZ* vPoint = new g2o::VertexSBAPointXYZ();
+			g2o::VertexPointXYZ* vPoint = new g2o::VertexPointXYZ();
 			vPoint->setEstimate(Converter::toVector3d(pMP->GetWorldPos()));
 			int id = pMP->mnId + maxKFid + 1;
 			vPoint->setId(id);
@@ -569,7 +570,7 @@ namespace EdgeSLAM {
 		for (std::list<MapPoint*>::iterator lit = lLocalMapPoints.begin(), lend = lLocalMapPoints.end(); lit != lend; lit++)
 		{
 			MapPoint* pMP = *lit;
-			g2o::VertexSBAPointXYZ* vPoint = static_cast<g2o::VertexSBAPointXYZ*>(optimizer.vertex(pMP->mnId + maxKFid + 1));
+			g2o::VertexPointXYZ* vPoint = static_cast<g2o::VertexPointXYZ*>(optimizer.vertex(pMP->mnId + maxKFid + 1));
 			pMP->SetWorldPos(Converter::toCvMat(vPoint->estimate()));
 			pMP->UpdateNormalAndDepth();
 			pMP->mnLastUpdatedTime = ts;
@@ -584,13 +585,11 @@ namespace EdgeSLAM {
 		// Setup optimizer
 		g2o::SparseOptimizer optimizer;
 		optimizer.setVerbose(false);
-		g2o::BlockSolver_7_3::LinearSolverType * linearSolver =
-			new g2o::LinearSolverEigen<g2o::BlockSolver_7_3::PoseMatrixType>();
-		g2o::BlockSolver_7_3 * solver_ptr = new g2o::BlockSolver_7_3(linearSolver);
-		g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
-
-		solver->setUserLambdaInit(1e-16);
-		optimizer.setAlgorithm(solver);
+		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_7_3::PoseMatrixType>>();
+		auto block_solver = std::make_unique<g2o::BlockSolver_7_3>(std::move(linear_solver));
+		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		algorithm->setUserLambdaInit(1e-16);
+		optimizer.setAlgorithm(algorithm);
 
 		const std::vector<KeyFrame*> vpKFs = pMap->GetAllKeyFrames();
 		const std::vector<MapPoint*> vpMPs = pMap->GetAllMapPoints();
@@ -844,14 +843,11 @@ namespace EdgeSLAM {
 	int Optimizer::OptimizeSim3(KeyFrame *pKF1, KeyFrame *pKF2, std::vector<MapPoint *> &vpMatches1, g2o::Sim3 &g2oS12, const float th2, const bool bFixScale)
 	{
 		g2o::SparseOptimizer optimizer;
-		g2o::BlockSolverX::LinearSolverType * linearSolver;
-
-		linearSolver = new g2o::LinearSolverDense<g2o::BlockSolverX::PoseMatrixType>();
-
-		g2o::BlockSolverX * solver_ptr = new g2o::BlockSolverX(linearSolver);
-
-		g2o::OptimizationAlgorithmLevenberg* solver = new g2o::OptimizationAlgorithmLevenberg(solver_ptr);
-		optimizer.setAlgorithm(solver);
+		auto linear_solver = std::make_unique<::g2o::LinearSolverEigen<::g2o::BlockSolverX::PoseMatrixType>>();
+		auto block_solver = std::make_unique<::g2o::BlockSolverX>(std::move(linear_solver));
+		// create the optimization algorithm, such as Gauss-Newton, Gradient-Descent , Levenberg-Marquardt
+		auto algorithm = new ::g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		optimizer.setAlgorithm(algorithm);
 
 		// Calibration
 		const cv::Mat &K1 = pKF1->K;
@@ -911,7 +907,7 @@ namespace EdgeSLAM {
 			{
 				if (!pMP1->isBad() && !pMP2->isBad() && i2 >= 0)
 				{
-					g2o::VertexSBAPointXYZ* vPoint1 = new g2o::VertexSBAPointXYZ();
+					g2o::VertexPointXYZ* vPoint1 = new g2o::VertexPointXYZ();
 					cv::Mat P3D1w = pMP1->GetWorldPos();
 					cv::Mat P3D1c = R1w*P3D1w + t1w;
 					vPoint1->setEstimate(Converter::toVector3d(P3D1c));
@@ -919,7 +915,7 @@ namespace EdgeSLAM {
 					vPoint1->setFixed(true);
 					optimizer.addVertex(vPoint1);
 
-					g2o::VertexSBAPointXYZ* vPoint2 = new g2o::VertexSBAPointXYZ();
+					g2o::VertexPointXYZ* vPoint2 = new g2o::VertexPointXYZ();
 					cv::Mat P3D2w = pMP2->GetWorldPos();
 					cv::Mat P3D2c = R2w*P3D2w + t2w;
 					vPoint2->setEstimate(Converter::toVector3d(P3D2c));

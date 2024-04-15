@@ -10,8 +10,8 @@
 #include <ConcurrentSet.h>
 #include <ConcurrentDeque.h>
 #include <NotificationMessage.h>
+#include <KalmanFilter.h>
 
-class KalmanFilter;
 namespace EdgeSLAM {
 
 	enum class UserState {
@@ -69,6 +69,7 @@ namespace EdgeSLAM {
 	public:
 		ConcurrentMap<int, cv::Mat> MapServerTrajectories;
 		ConcurrentMap<int, cv::Mat> MapDeviceTrajectories;
+		ConcurrentMap<int, cv::Mat> MapAlignedDeviceTrajectories;
 		std::string userName;
 		std::string mapName;
 		int mnQuality;
@@ -90,12 +91,15 @@ namespace EdgeSLAM {
 		////frame id와 키프레임 id의 대응이 필요함.
 		//std::map<int, KeyFrame*> mapKeyFrames;
 		KeyFrame* mpRefKF;
+		cv::Mat Tcoord;
 		std::atomic<float> ScaleFactor;
 		std::atomic<bool> mbProgress, mbRemoved, mbNewKF;
 		std::atomic<int> mnUsed, mnLastKeyFrameID, mnPrevFrameID, mnCurrFrameID, mnLastRelocFrameId;
 		std::atomic<int> mnDebugTrack, mnDebugSeg, mnDebugAR, mnDebugLabel, mnDebugPlane;
 		std::atomic<long long> mnLastSendedTime;
 		ConcurrentMap<int, std::string> QueueNotiMsg;
+
+		cv::Mat matXcam, matXimg; //3xN 배열을 미리 생성
 
 	public:
 		UserState GetState();

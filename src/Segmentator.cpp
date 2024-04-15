@@ -190,7 +190,8 @@ namespace EdgeSLAM {
 		////click check
 		/*float m1, m2;
 		cv::Mat line1, line2;
-		line1 = Segmentator::LineProjection(R, t, Segmentator::Lw1, user->mpCamera->Kfluker, m1);
+		line1 = Segmentator::
+		(R, t, Segmentator::Lw1, user->mpCamera->Kfluker, m1);
 		m1 = -line1.at<float>(0) / line1.at<float>(1);
 		bool bSlopeOpt1 = abs(m1) > 1.0;
 		float val1;

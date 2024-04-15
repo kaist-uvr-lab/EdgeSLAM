@@ -12,6 +12,7 @@
 #include <ConcurrentSet.h>
 #include <atomic>
 #include <mutex>
+#include <AbstractFrame.h>
 
 namespace EdgeSLAM {
 	class MapPoint;
@@ -21,7 +22,7 @@ namespace EdgeSLAM {
 	class Camera;
 	class CameraPose;
 	class FeatureTracker;
-	class KeyFrame {
+	class KeyFrame : public BaseSLAM::AbstractFrame{
 	public:
 		KeyFrame(Frame *F, Map* pMap);
 		virtual ~KeyFrame();

@@ -9,7 +9,7 @@
 #include <KalmanFilter.h>
 
 namespace EdgeSLAM {
-	User::User():mbMotionModel(false), mpRefKF(nullptr), mnVisID(0), mnUsed(0), ScaleFactor(0.0){
+	User::User():mbMotionModel(false), mpRefKF(nullptr), mnVisID(0), mnUsed(0), ScaleFactor(1.0){
 
 	}
 	User::User(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int q, int nskip, int nKFs, std::vector<bool> vbFlags):
@@ -17,7 +17,7 @@ namespace EdgeSLAM {
 		Rgyro(cv::Mat::eye(3, 3, CV_32FC1)), tacc(cv::Mat::zeros(3, 1, CV_32FC1)),
 		mnQuality(q), mnSkip(nskip), mnContentKFs(nKFs),
 		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnLastKeyFrameID(-1), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1), mbMotionModel(false), mnVisID(0),
-		mnDebugTrack(0), mnDebugSeg(0), mnDebugAR(0), mnDebugLabel(0), mnDebugPlane(0), mnLastSendedTime(0), ScaleFactor(0.0),
+		mnDebugTrack(0), mnDebugSeg(0), mnDebugAR(0), mnDebugLabel(0), mnDebugPlane(0), mnLastSendedTime(0), ScaleFactor(1.0),
 		mbMapping(vbFlags[0]), mbDeviceTracking(vbFlags[1]), mbIMU(vbFlags[2]), mbResetAR(vbFlags[3]),
 		mbPlaneGBA(vbFlags[4]), mbBaseLocalMap(vbFlags[5]), mbCommuTest(vbFlags[6]), mbVOSyncTest(vbFlags[7]),
 		mbSaveTrajectory(false), mbAsyncTest(false), mbNewKF(false)
@@ -26,6 +26,7 @@ namespace EdgeSLAM {
 		mpCamPose = new CameraPose();
 		mpDevicePose = new CameraPose();
 		mpCamera = new Camera(_w, _h, _fx, _fy, _cx, _cy, _d1, _d2, _d3, _d4, _d5);
+		Tcoord = cv::Mat::eye(4, 4, CV_32FC1);
 		/*mpLastFrame = nullptr;
 		SetPose(cv::Mat::eye(3, 3, CV_32FC1), cv::Mat::zeros(3, 1, CV_32FC1));*/
 		mpMap = nullptr;
@@ -35,6 +36,20 @@ namespace EdgeSLAM {
 		int nInputs = 0;             // the number of control actions
 		double dt = 0.125;           // time between measurements (1/FPS)
 		mpKalmanFilter = new KalmanFilter(nStates, nMeasurements, nInputs, dt);
+
+		cv::Mat K = mpCamera->K;
+		cv::Mat invK = mpCamera->Kinv;
+		//(row*col)X3
+		matXimg = cv::Mat::zeros(0, 3, CV_32FC1);
+		for (int x = 0; x < _w; x++) {
+			for (int y = 0; y < _h; y++) {
+				cv::Mat xi = (cv::Mat_<float>(1, 3) << x, y, 1);
+				matXimg.push_back(xi);
+			}
+		}
+		matXcam = invK*matXimg.t();
+		matXcam.push_back(cv::Mat::ones(1, _w * _h, CV_32FC1));
+		//matXcam = matXcam.t();
 	}
 	User::User(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int q, int nskip, int nKFs, bool _bMapping, bool _bTracking, bool _bBaseLocalMap, bool _bCommu, bool _bimu, bool _bGBA, bool _bReset, bool _bsave, bool _bAsync):
 		userName(_user), mapName(_map), mbMapping(_bMapping), mState(UserState::NotEstimated),
@@ -49,6 +64,7 @@ namespace EdgeSLAM {
 		mpCamera = new Camera(_w, _h, _fx, _fy, _cx, _cy, _d1, _d2, _d3, _d4, _d5);
 		/*mpLastFrame = nullptr;
 		SetPose(cv::Mat::eye(3, 3, CV_32FC1), cv::Mat::zeros(3, 1, CV_32FC1));*/
+		Tcoord = cv::Mat::eye(4, 4, CV_32FC1);
 		mpMap = nullptr;
 
 		int nStates = 18;            // the number of states
@@ -56,16 +72,27 @@ namespace EdgeSLAM {
 		int nInputs = 0;             // the number of control actions
 		double dt = 0.125;           // time between measurements (1/FPS)
 		mpKalmanFilter = new KalmanFilter(nStates, nMeasurements, nInputs, dt);
+
+		cv::Mat K = mpCamera->K;
+		cv::Mat invK = mpCamera->Kinv;
+		matXimg = cv::Mat::zeros(0, 3, CV_32FC1);
+		for (int x = 0; x < _w; x++) {
+			for (int y = 0; y < _h; y++) {
+				cv::Mat xi = (cv::Mat_<float>(1,3) << x, y, 1);
+				matXimg.push_back(xi);
+			}
+		}
+		matXcam = invK * matXimg.t();
+		matXcam = matXcam.t();
 	}
 	User::~User() {
 		//delete mpCamera;
-		delete mpCamPose;
+		//delete mpCamPose;
 		delete mpDevicePose;
 		delete mpMotionModel;
 		delete mpKalmanFilter;
 		mpMap = nullptr;
 		
-
 		/*auto vecFrames = mapFrames.Get();
 		for (auto iter = vecFrames.begin(), iend = vecFrames.end(); iter != iend; iter++) {
 			auto frame = iter->second;

@@ -7,7 +7,7 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/calib3d.hpp>
-//namespace EdgeSLAM {
+namespace EdgeSLAM {
     class KalmanFilter
     {
     public:
@@ -33,6 +33,6 @@
         double dt;
     };
 
-//}
+}
 
 #endif /* PNPPROBLEM_H_ */

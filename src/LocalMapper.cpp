@@ -174,6 +174,8 @@ namespace EdgeSLAM {
 
 	}
 
+	//현재 이용안함
+	//imageDatas는 인코딩 된 정보로 변경
 	void LocalMapper::SendKeyFrameInformation(EdgeSLAM::SLAM* system, std::string name, Map* map, KeyFrame* targetKF) {
 		
 		auto pUser = system->GetUser(targetKF->sourceName);
@@ -490,6 +492,7 @@ namespace EdgeSLAM {
 
 	void LocalMapper::SearchInNeighbors(Map* map, KeyFrame* targetKF)
 	{
+
 		// Retrieve neighbor keyframes
 		int nn = 20;
 		const std::vector<KeyFrame*> vpNeighKFs = targetKF->GetBestCovisibilityKeyFrames(nn);
@@ -512,7 +515,6 @@ namespace EdgeSLAM {
 				vpTargetKFs.push_back(pKFi2);
 			}
 		}
-
 
 		// Search matches by projection from current KF in target KFs
 		std::vector<MapPoint*> vpMapPointMatches = targetKF->GetMapPointMatches();

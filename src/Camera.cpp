@@ -21,7 +21,6 @@ namespace EdgeSLAM {
 
 		Kfluker = (cv::Mat_<float>(3, 3) << fx, 0, 0, 0, fy, 0, -fy*cx, -fx*cy, fx*fy);
 
-
 		D = cv::Mat::zeros(4, 1, CV_32FC1);
 		D.at<float>(0) = _d1;
 		D.at<float>(1) = _d2;
@@ -54,7 +53,7 @@ namespace EdgeSLAM {
 	bool Camera::is_in_image(float x, float y, float z) {
 		return x > u_min && x < u_max && y > v_min && y < v_max && z > 0.0;
 	}
-
+	 
 	void Camera::undistort_image_bounds() {
 		cv::Mat mat(4, 2, CV_32F);
 		mat.at<float>(0, 0) = u_min;		mat.at<float>(0, 1) = v_min;

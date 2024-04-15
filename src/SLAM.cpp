@@ -269,6 +269,10 @@ namespace EdgeSLAM {
 	//t일 때 트래킹 출력
 	//f일 때 나머지 출력
 	//왼쪽은 시각화, 오른쪽은 기기 위치 출력하기
+	void SLAM::RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data) {
+		auto pMap = GetMap(mapName);
+		pMap->mpVisualizer->RegisterVisualData(keyword, data);
+	}
 	void SLAM::VisualizeImage(std::string mapName, cv::Mat src, int vid) {
 		auto pMap = GetMap(mapName);
 		pMap->mpVisualizer->ResizeImage(src, src);

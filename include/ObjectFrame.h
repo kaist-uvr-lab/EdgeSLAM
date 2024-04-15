@@ -10,8 +10,7 @@
 #include <MapPoint.h>
 #include <Node.h>
 #include <DBoW3.h>
-
-class KalmanFilter;
+#include <KalmanFilter.h>
 
 namespace EdgeSLAM {
 	class FeatureTracker;

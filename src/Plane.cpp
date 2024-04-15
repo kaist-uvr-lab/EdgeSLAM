@@ -543,12 +543,10 @@ namespace EdgeSLAM {
 					Segmentator::floorPlane = pModel->mpFloor;
 				}
 
-
 				auto idx = CalcSphericalCoordinate(param.rowRange(0, 3));
 				hist.at<int>(idx)++;
 				//std::cout<<"PE = "<<param.t()<<std::endl;
 				pModel->mpFloor->SetParam(param);
-				
 				
 				{
 					////이부분은 올해안에 완성시키기
@@ -611,7 +609,6 @@ namespace EdgeSLAM {
 					hist.at<int>(idx)++;
 				}
 			}
-
 
 			////wall estimation
 		}

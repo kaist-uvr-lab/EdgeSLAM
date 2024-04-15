@@ -1,5 +1,5 @@
 #include "KalmanFilter.h"
-//namespace EdgeSLAM {
+namespace EdgeSLAM {
     KalmanFilter::KalmanFilter() {}
     KalmanFilter::KalmanFilter(int _nStates, int _nMeasurements, int _nInputs, double _dt) :
         nStates(_nStates), nMeasurements(_nMeasurements), nInputs(_nInputs), dt(_dt)
@@ -250,4 +250,4 @@
 
         return rotationMatrix;
     }
-//}
+}

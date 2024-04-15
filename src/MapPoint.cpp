@@ -128,7 +128,7 @@ namespace EdgeSLAM {
 		std::map<KeyFrame*, size_t> obs;
 		{
 			//std::unique_lock<std::mutex> lock1(mMutexFeatures);
-			std::unique_lock<std::mutex> lock2(mMutexPos);
+			//std::unique_lock<std::mutex> lock2(mMutexPos);
 			mbBad = true;
 			obs = mObservations.Get();
 			mObservations.Clear();
@@ -167,10 +167,10 @@ namespace EdgeSLAM {
 		std::map<KeyFrame*, size_t> obs;
 		{
 			//std::unique_lock<std::mutex> lock1(mMutexFeatures);
-			std::unique_lock<std::mutex> lock2(mMutexPos);
 			obs = mObservations.Get();
 			//mObservations.clear();
 			mbBad = true;
+			std::unique_lock<std::mutex> lock2(mMutexPos);
 			nvisible = mnVisible;
 			nfound = mnFound;
 			mpReplaced = pMP;
@@ -196,13 +196,6 @@ namespace EdgeSLAM {
 		pMP->ComputeDistinctiveDescriptors();
 
 		mpMap->RemoveMapPoint(this);
-	}
-
-	bool MapPoint::isBad()
-	{
-		std::unique_lock<std::mutex> lock(mMutexFeatures);
-		std::unique_lock<std::mutex> lock2(mMutexPos);
-		return mbBad;
 	}
 
 	void MapPoint::IncreaseVisible(int n)
@@ -316,10 +309,10 @@ namespace EdgeSLAM {
 		KeyFrame* pRefKF;
 		cv::Mat Pos;
 		{
-			std::unique_lock<std::mutex> lock2(mMutexPos);
 			if (mbBad)
 				return;
 			observations = mObservations.Get();
+			std::unique_lock<std::mutex> lock2(mMutexPos);
 			pRefKF = mpRefKF;
 			Pos = mWorldPos.clone();
 		}
