@@ -6,6 +6,7 @@
 #include <Map.h>
 #include <MapPoint.h>
 #include <Utils.h>
+#include <Utils_Geometry.h>
 #include <SearchPoints.h>
 
 namespace EdgeSLAM {
@@ -40,7 +41,7 @@ namespace EdgeSLAM {
 		cv::Mat t1 = mpRef->GetTranslation();
 		cv::Mat R2 = pCur->GetRotation();
 		cv::Mat t2 = pCur->GetTranslation();
-		cv::Mat F12 = Utils::ComputeF12(R1, t1, R2, t2, K,K);
+		cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, K,K);
 
 		mpRef->reset_map_points();
 		pCur->reset_map_points();

@@ -10,6 +10,7 @@
 #include <Optimizer.h>
 #include <Plane.h>
 #include <Utils.h>
+#include <Utils_Geometry.h>
 #include <WebAPI.h>
 #include <chrono>
 #include <User.h>
@@ -349,7 +350,7 @@ namespace EdgeSLAM {
 			// Compute Fundamental Matrix
 			cv::Mat R2 = pKF2->GetRotation();
 			cv::Mat t2 = pKF2->GetTranslation();
-			cv::Mat F12 = Utils::ComputeF12(R1, t1, R2, t2, targetKF->K, pKF2->K);
+			cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, targetKF->K, pKF2->K);
 
 			// Search matches that fullfil epipolar constraint
 			std::vector<std::pair<size_t, size_t> > vMatchedIndices;
@@ -394,9 +395,9 @@ namespace EdgeSLAM {
 				{
 					// Linear Triangulation Method
 					cv::Mat A(4, 4, CV_32F);
-					A.row(0) = xn1.at<float>(0)*Tcw1.row(2) - Tcw1.row(0);
+					A.row(0) = -(xn1.at<float>(0)*Tcw1.row(2) - Tcw1.row(0));
 					A.row(1) = xn1.at<float>(1)*Tcw1.row(2) - Tcw1.row(1);
-					A.row(2) = xn2.at<float>(0)*Tcw2.row(2) - Tcw2.row(0);
+					A.row(2) = -(xn2.at<float>(0)*Tcw2.row(2) - Tcw2.row(0));
 					A.row(3) = xn2.at<float>(1)*Tcw2.row(2) - Tcw2.row(1);
 
 					cv::Mat w, u, vt;
@@ -512,6 +513,7 @@ namespace EdgeSLAM {
 				KeyFrame* pKFi2 = *vit2;
 				if (pKFi2->isBad() || pKFi2->mnFuseTargetForKF == targetKF->mnId || pKFi2->mnId == targetKF->mnId)
 					continue;
+				pKFi2->mnFuseTargetForKF = targetKF->mnId;
 				vpTargetKFs.push_back(pKFi2);
 			}
 		}

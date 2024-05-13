@@ -20,7 +20,7 @@
 #include <Segmentator.h>
 #include <WebAPI.h>
 #include <Converter.h>
-#include <Utils.h>
+#include <Utils_Geometry.h>
 #include <KalmanFilter.h>
 
 #include <chrono>
@@ -124,7 +124,7 @@ namespace EdgeSLAM{
 		cv::Mat t1 = pRefKeyframe->GetTranslation();
 		cv::Mat R2 = pCurKeyframe->GetRotation();
 		cv::Mat t2 = pCurKeyframe->GetTranslation();
-		cv::Mat F12 = Utils::ComputeF12(R1, t1, R2, t2, K, K);
+		cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, K, K);
 
 		// Triangulate each match
 		std::vector<std::pair<size_t, size_t> > vMatchedIndices;

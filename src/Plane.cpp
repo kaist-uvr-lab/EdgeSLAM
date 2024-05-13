@@ -9,6 +9,7 @@
 #include <SearchPoints.h>
 #include <FeatureTracker.h>
 #include <Utils.h>
+#include <Utils_Geometry.h>
 
 namespace EdgeSLAM {
 
@@ -94,7 +95,7 @@ namespace EdgeSLAM {
 
 		float d1 = atan2(nx, -ny);
 		float d2 = atan2(-nz, sqrt(nx*nx + ny*ny));
-		cv::Mat R = Utils::RotationMatrixFromEulerAngles(d1, d2, 0.0, "ZXY");
+		cv::Mat R = CommonUtils::Geometry::RotationMatrixFromEulerAngles(d1, d2, 0.0, "ZXY");
 
 		return R;
 	}
@@ -303,7 +304,7 @@ namespace EdgeSLAM {
 			// Compute Fundamental Matrix
 			cv::Mat R2 = pKF2->GetRotation();
 			cv::Mat t2 = pKF2->GetTranslation();
-			cv::Mat F12 = Utils::ComputeF12(R1, t1, R2, t2, targetKF->K, pKF2->K);
+			cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, targetKF->K, pKF2->K);
 
 			// Search matches that fullfil epipolar constraint
 			std::vector<std::pair<size_t, size_t> > vMatchedIndices;

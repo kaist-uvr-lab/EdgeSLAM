@@ -361,6 +361,24 @@ namespace EdgeSLAM {
 					}
 				}
 				{
+					std::string keyword = "MapPoints";
+					if (mapVisDatas.Count(keyword)) {
+						cv::Mat lineDatas = mapVisDatas.Get(keyword);
+						for (int i = 0, iend = lineDatas.rows; i < iend; i++) {
+							cv::Mat tpt1 = lineDatas.row(i);
+							
+							cv::Mat pt1 = (cv::Mat_<float>(2, 1, CV_32F) << tpt1.at<float>(mnAxis1) * mnVisScale, tpt1.at<float>(mnAxis2) * mnVisScale);
+							
+							cv::Mat aaa1 = T * pt1;
+
+							cv::Point2f linePt1(aaa1);
+							linePt1 += mVisMidPt;
+							cv::circle(tempVis, linePt1, 3, cv::Scalar(255, 0, 0), 1);
+
+						}
+					}
+				}
+				{
 					std::string keyword = "MapLines";
 					if (mapVisDatas.Count(keyword)) {
 						cv::Mat lineDatas = mapVisDatas.Get(keyword);
@@ -378,7 +396,7 @@ namespace EdgeSLAM {
 							cv::Point2f linePt2(aaa2);
 							linePt1 += mVisMidPt;
 							linePt2 += mVisMidPt;
-							cv::line(tempVis, linePt1, linePt2, cv::Scalar(255, 0, 0), 1);
+							cv::line(tempVis, linePt1, linePt2, cv::Scalar(0, 0, 255), 3);
 							
 						}
 					}
