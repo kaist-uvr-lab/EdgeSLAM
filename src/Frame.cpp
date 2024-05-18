@@ -10,7 +10,7 @@ namespace EdgeSLAM {
 	Frame::Frame(){}
 	Frame::Frame(const Frame &frame):
 		mnFrameID(frame.mnFrameID), mdTimeStamp(frame.mdTimeStamp), mpCamPose(frame.mpCamPose), mpCamera(frame.mpCamera),
-		K(frame.K), D(frame.D), InvK(frame.InvK),fx(frame.fx), fy(frame.fy), cx(frame.cx), cy(frame.cy), invfx(frame.invfx), invfy(frame.invfy),
+		K(frame.K), D(frame.D), InvK(frame.InvK),fx(frame.fx), fy(frame.fy), cx(frame.cx), cy(frame.cy), invfx(frame.invfx), invfy(frame.invfy), mbf(frame.mbf), mb(frame.mb), mThDepth(frame.mThDepth),
 		mnMinX(frame.mnMinX), mnMaxX(frame.mnMaxX), mnMinY(frame.mnMinY), mnMaxY(frame.mnMaxY), mfGridElementWidthInv(frame.mfGridElementWidthInv), mfGridElementHeightInv(frame.mfGridElementHeightInv),
 		FRAME_GRID_COLS(frame.FRAME_GRID_COLS), FRAME_GRID_ROWS(frame.FRAME_GRID_ROWS), mbDistorted(frame.mbDistorted),
 		mnScaleLevels(frame.mnScaleLevels), mfScaleFactor(frame.mfScaleFactor),

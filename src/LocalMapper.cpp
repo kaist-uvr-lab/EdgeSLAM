@@ -55,19 +55,14 @@ namespace EdgeSLAM {
 		long duration = value.count();*/
 		
 		map->mnNumMappingFrames++;
-		std::cout << "LocalMapping::1" << std::endl;
 		auto pMapper = system->mpLocalMapper;
 		pMapper->ProcessNewKeyFrame(map, targetKF);
-		std::cout << "LocalMapping::2" << std::endl;
 		pMapper->MapPointCulling(map, targetKF);
-		std::cout << "LocalMapping::3" << std::endl;
 		pMapper->CreateNewMapPoints(map, targetKF, ts);
-		std::cout << "LocalMapping::4" << std::endl;
 		if(map->mnNumMappingFrames == 1)
 			pMapper->SearchInNeighbors(map, targetKF);
 		
 		//pool->EnqueueJob(PlaneProcessor::EstimateLocalMapPlanes, system, map, targetKF);
-		std::cout << "LocalMapping::5" << std::endl;
 		map->mbAbortBA = false;
 		if (map->mnNumMappingFrames == 1 && !map->stopRequested())
 		{
@@ -84,7 +79,6 @@ namespace EdgeSLAM {
 	
 		/*if(targetKF->mbSendLocalMap)
 			pool->EnqueueJob(LocalMapper::SendLocalMap, system, targetKF, ts);*/
-		std::cout << "LocalMapping::End" << std::endl;
 		pool->EnqueueJob(LoopCloser::ProcessLoopClosing, system, map, targetKF);
 		//pool->EnqueueJob(SendKeyFrameInformation, system, "SLAMServer", map, targetKF);
 		map->mnNumMappingFrames--;

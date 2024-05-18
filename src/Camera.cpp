@@ -14,6 +14,9 @@ namespace EdgeSLAM {
 		cx = params.at<float>(4);
 		cy = params.at<float>(5);
 
+		invfx=1.0 / fx; 
+		invfy=(1.0 / fy);
+
 		K = cv::Mat::eye(3, 3, CV_32FC1);
 		K.at<float>(0, 0) = fx;
 		K.at<float>(1, 1) = fy;
@@ -60,7 +63,7 @@ namespace EdgeSLAM {
 		mThDepth = params.at<float>(15);
 		mDepthMapFactor = params.at<float>(16);
 
-		if (mbf > 0.0)
+		if (mbf > 10.0)
 		{
 			mSensor = Sensor::RGBD;
 			mThDepth = mbf * mThDepth / fx;

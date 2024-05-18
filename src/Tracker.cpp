@@ -278,7 +278,7 @@ namespace EdgeSLAM{
 		auto mapState = map->GetState();
 		auto userState = pUser->GetState();
 		auto trackState = UserState::NotEstimated;
-		std::cout << "???" << std::endl;
+		
 		if (pUser->mbDeviceTracking) {
 			int nInliers = 0;
 			if (mapState == MapState::Initialized) {
@@ -860,7 +860,7 @@ namespace EdgeSLAM{
 	int Tracker::TrackWithLocalMap(LocalMap* pLocalMap, User* user, Frame* cur, float thMaxDesc, float thMinDesc){
 		
 		pLocalMap->UpdateLocalMap(user, cur);
-		std::cout <<"Track::LocalMap::"<< pLocalMap->mvpLocalKFs.size() << " " << pLocalMap->mvpLocalMPs.size() << std::endl;
+		
 		//update visible
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
 		if (nMatch > 0) {
