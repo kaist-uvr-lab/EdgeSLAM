@@ -135,7 +135,7 @@ namespace EdgeSLAM {
 		long unsigned int mnBAGlobalForKF;
 
 		// Calibration parameters
-		const float fx, fy, cx, cy, invfx, invfy;// , mbf, mb, mThDepth;
+		const float fx, fy, cx, cy, invfx, invfy, mbf, mb, mThDepth;
 
 		// Number of KeyPoints
 		const int N;
@@ -144,6 +144,9 @@ namespace EdgeSLAM {
 		const std::vector<cv::KeyPoint> mvKeys;
 		const std::vector<cv::KeyPoint> mvKeysUn;
 		const cv::Mat mDescriptors;
+
+		std::vector<float> mvuRight;
+		std::vector<float> mvDepth;
 
 		////BoW
 		//DBoW2::BowVector mBowVec;

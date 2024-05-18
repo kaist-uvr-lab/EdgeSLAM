@@ -30,6 +30,7 @@ namespace EdgeSLAM {
 		Frame();
 		Frame(const Frame &src);
 		Frame(cv::Mat img, cv::Mat data, Camera* pCam, int id, double time_stamp = 0.0);
+		Frame(const cv::Mat& img, const cv::Mat& depth, Camera* pCam, int id, const float& bf, const float& thDepth, double time_stamp = 0.0);
 		Frame(cv::Mat img, Camera* pCam, int id, double time_stamp = 0.0);
 		virtual ~Frame();
 	public:
@@ -47,6 +48,7 @@ namespace EdgeSLAM {
 		int N;
 		cv::Mat K, D, InvK;
 		float fx, fy, cx, cy, invfx, invfy;
+		float mb, mbf, mThDepth;
 		bool mbDistorted;
 		int FRAME_GRID_COLS;
 		int FRAME_GRID_ROWS;
@@ -79,6 +81,8 @@ namespace EdgeSLAM {
 		std::vector<MapPoint*> mvpMapPoints;
 		std::set<MapPoint*> mspMapPoints;
 		std::vector<TrackPoint*> mvpTrackPoints;
+		std::vector<float> mvuRight;
+		std::vector<float> mvDepth;
 		std::vector<bool> mvbOutliers;
 		cv::Mat mDescriptors;
 		////Ref Frame mpReferenceKF
@@ -112,6 +116,7 @@ namespace EdgeSLAM {
 		void UndistortKeyPoints();
 		void AssignFeaturesToGrid();
 		bool PosInGrid(const cv::KeyPoint &kp, int &posX, int &posY);
+		void ComputeStereoFromRGBD(const cv::Mat& imDepth);
 	private:
 		std::mutex mMutexFeatures;
 	/////FLAG

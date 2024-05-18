@@ -7,6 +7,7 @@
 #include <stack>
 
 namespace EdgeSLAM {
+	enum class Sensor;
 	enum class MapState;
 	class Frame;
 	class KeyFrame;
@@ -30,8 +31,12 @@ namespace EdgeSLAM {
 		*/
 		void Reset();
 		void Init(Frame* pRef);
+		MapState Initialize(Sensor sensor, Frame* pCur, Map* pMap);
+		MapState MonocularInitialization(Frame* pCur, Map* pMap);
+		MapState StereoInitialization(Frame* pCur, Map* pMap);
+
 		MapState InitializeOXR(Frame* pCur, Map* pMap);
-		MapState Initialize(Frame* pCur, Map* pMap);
+		
 		void EstimatePose();
 	private:
 		void ReplaceReferenceFrame();

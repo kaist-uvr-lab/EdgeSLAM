@@ -97,7 +97,7 @@ namespace EdgeSLAM {
 	}
 	void Segmentator::ProcessDevicePosition(SLAM* system, User* user, int id, double ts) {
 		std::stringstream ss;
-		ss << "/Load?keyword=DevicePosition" << "&id=" << id << "&src=" << user->userName;
+		ss << "/Download?keyword=DevicePosition" << "&id=" << id << "&src=" << user->userName;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -140,7 +140,7 @@ namespace EdgeSLAM {
 
 		auto map = system->GetMap(user->mapName);
 		std::stringstream ss;
-		ss << "/Load?keyword=ContentGeneration" << "&id=" << id << "&src=" << user->userName;
+		ss << "/Download?keyword=ContentGeneration" << "&id=" << id << "&src=" << user->userName;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -181,7 +181,7 @@ namespace EdgeSLAM {
 
 			////Store Content
 			ss.str("");
-			ss << "/Store?keyword=Content&id=" << ++mnContentID << "&src=SLAMServer&type2=" << user->userName<< "&ts=" << id;
+			ss << "/Upload?keyword=Content&id=" << ++mnContentID << "&src=SLAMServer&type2=" << user->userName<< "&ts=" << id;
 			res = mpAPI->Send(ss.str(), data.data, data.rows * sizeof(float));
 			return;
 		}
@@ -398,7 +398,7 @@ namespace EdgeSLAM {
 	{
 		auto pUser = system->GetUser(user);
 		std::stringstream ss;
-		ss << "/Load?keyword=Segmentation"  << "&id=" << id<< "&src=" << user;
+		ss << "/Download?keyword=Segmentation"  << "&id=" << id<< "&src=" << user;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -632,7 +632,7 @@ namespace EdgeSLAM {
 	void Segmentator::ProcessObjectDetection(ThreadPool::ThreadPool* pool, SLAM* system, std::string user, int id){
 		auto pUser = system->GetUser(user);
 		std::stringstream ss;
-		ss << "/Load?keyword=ObjectDetection" << "&id=" << id << "&src=" << user;
+		ss << "/Download?keyword=ObjectDetection" << "&id=" << id << "&src=" << user;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -759,7 +759,7 @@ namespace EdgeSLAM {
 		}
 		
 		std::stringstream ss;
-		ss << "/Load?keyword=Depth" << "&id=" << id << "&src=" << user;
+		ss << "/Download?keyword=Depth" << "&id=" << id << "&src=" << user;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -1036,7 +1036,7 @@ namespace EdgeSLAM {
 	{
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		std::stringstream ss;
-		ss << "/Store?keyword=RequestObjectDetection&id=" << id << "&src=" << user;
+		ss << "/Upload?keyword=RequestObjectDetection&id=" << id << "&src=" << user;
 		auto res = mpAPI->Send(ss.str(), "");
 		delete mpAPI;
 	}
@@ -1046,17 +1046,17 @@ namespace EdgeSLAM {
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		{
 			std::stringstream ss;
-			ss << "/Store?keyword=RequestDepth&id=" << id << "&src=" << user;
+			ss << "/Upload?keyword=RequestDepth&id=" << id << "&src=" << user;
 			auto res = mpAPI->Send(ss.str(), "");
 		}
 		{
 			std::stringstream ss;
-			ss << "/Store?keyword=ReqSuperPoint&id=" << id << "&src=" << user;
+			ss << "/Upload?keyword=ReqSuperPoint&id=" << id << "&src=" << user;
 			auto res = mpAPI->Send(ss.str(), "");
 		}
 		{
 			std::stringstream ss;
-			ss << "/Store?keyword=RequestSegmentation&id=" << id << "&src=" << user;
+			ss << "/Upload?keyword=RequestSegmentation&id=" << id << "&src=" << user;
 			auto res = mpAPI->Send(ss.str(), "");
 		}
 		/*{

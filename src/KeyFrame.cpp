@@ -15,10 +15,11 @@ namespace EdgeSLAM {
 		mnFuseTargetForKF(0), mnBALocalForKF(0), mnBAFixedForKF(0),//mnTrackReferenceForFrame(0), 
 		mnLoopQuery(0), mnLoopWords(0), mnRelocQuery(0), mnRelocWords(0), mnBAGlobalForKF(0),
 		fx(F->fx), fy(F->fy), cx(F->cx), cy(F->cy), invfx(F->invfx), invfy(F->invfy),
+		mb(F->mb), mbf(F->mbf), mThDepth(F->mThDepth),
 		N(F->N), mvKeys(F->mvKeys), mvKeysUn(F->mvKeysUn),//mbf(F.mbf), mb(F.mb), mThDepth(F.mThDepth), mvuRight(F.mvuRight), mvDepth(F.mvDepth),   //mBowVec(F.mBowVec), mFeatVec(F.mFeatVec), mpKeyFrameDB(pKFDB), mpORBvocabulary(F.mpORBvocabulary), mHalfBaseline(F.mb / 2), 
 		mDescriptors(F->mDescriptors.clone()), mnScaleLevels(F->mnScaleLevels), mfScaleFactor(F->mfScaleFactor),
 		mfLogScaleFactor(F->mfLogScaleFactor), mvScaleFactors(F->mvScaleFactors), mvLevelSigma2(F->mvLevelSigma2),
-		mvInvLevelSigma2(F->mvInvLevelSigma2), mnMinX(F->mnMinX), mnMinY(F->mnMinY), mnMaxX(F->mnMaxX),
+		mvInvLevelSigma2(F->mvInvLevelSigma2), mnMinX(F-> mnMinX), mnMinY(F->mnMinY), mnMaxX(F->mnMaxX),
 		mnMaxY(F->mnMaxY), K(F->K), mnConnectedDevices(0), mbSendLocalMap(false),
 		mbFirstConnection(true), mpParent(nullptr), mbNotErase(false),
 		mbToBeErased(false), mbBad(false), mpMap(pMap), mpCamera(F->mpCamera)

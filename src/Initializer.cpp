@@ -1,4 +1,5 @@
 #include <Initializer.h>
+#include <SLAM.h>
 #include <Frame.h>
 #include <KeyFrame.h>
 #include <FeatureTracker.h>
@@ -234,7 +235,21 @@ namespace EdgeSLAM {
 		}
 	}
 
-	MapState Initializer::Initialize(Frame* pCur, Map* pMap){
+	MapState Initializer::Initialize(Sensor sensor, Frame* pCur, Map* pMap) {
+		if (sensor == Sensor::MONOCULAR) {
+			return MonocularInitialization(pCur, pMap);
+		}
+		if (sensor == Sensor::RGBD || sensor == Sensor::STEREO) {
+			return StereoInitialization(pCur, pMap);
+		}
+	}
+
+	MapState Initializer::StereoInitialization(Frame* pCur, Map* pMap){
+	
+		return MapState::NotInitialized;
+	}
+
+	MapState Initializer::MonocularInitialization(Frame* pCur, Map* pMap){
 		
 		if (mpRef) {
 			if (pCur->mnFrameID - mpRef->mnFrameID > mnMaxIdDistBetweenIntializingFrames) {

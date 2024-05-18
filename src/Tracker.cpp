@@ -52,7 +52,7 @@ namespace EdgeSLAM{
 		pUser->mnUsed++;
 		
 		std::stringstream ss;
-		ss << "/Load?keyword=DevicePosition" << "&id=" << id << "&src=" << user;
+		ss << "/Download?keyword=DevicePosition" << "&id=" << id << "&src=" << user;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -71,7 +71,7 @@ namespace EdgeSLAM{
 			return;
 		pUser->mnUsed++;
 		std::stringstream ss;
-		ss << "/Load?keyword=Gyro" << "&id=" << id << "&src=" << user;
+		ss << "/Download?keyword=Gyro" << "&id=" << id << "&src=" << user;
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		auto res = mpAPI->Send(ss.str(), "");
 		int n2 = res.size();
@@ -261,7 +261,7 @@ namespace EdgeSLAM{
 
 		WebAPI API("143.248.6.143", 35005);
 		std::stringstream ss;
-		ss << "/Load?keyword=OXR::IMAGE" << "&id=" << id << "&src=" << user;
+		ss << "/Download?keyword=OXR::IMAGE" << "&id=" << id << "&src=" << user;
 		auto res = API.Send(ss.str(), "");
 		int n = res.size();
 		cv::Mat temp = cv::Mat(n, 1, CV_8UC1, (void*)res.data());
@@ -315,7 +315,7 @@ namespace EdgeSLAM{
 		}
 		if (pUser->mbMapping) {
 			ss.str("");
-			ss << "/Load?keyword=OXR::POSE" << "&id=" << id << "&src=" << user;
+			ss << "/LDownloadoad?keyword=OXR::POSE" << "&id=" << id << "&src=" << user;
 			res = API.Send(ss.str(), "");
 			n = res.size();
 			T = cv::Mat(4, 4, CV_32FC1, (void*)res.data());
@@ -522,7 +522,7 @@ namespace EdgeSLAM{
 			if (pUser->mbMapping)
 			{
 				//initialization
-				auto res = system->mpInitializer->Initialize(frame, map);
+				auto res = system->mpInitializer->Initialize(cam->mSensor, frame, map);
 				map->SetState(res);
 				if (res == MapState::Initialized) {
 					trackState = UserState::Success;
@@ -700,7 +700,7 @@ namespace EdgeSLAM{
 			
 			if (pUser->mbMapping) {
 				//initialization
-				auto res = system->mpInitializer->Initialize(frame, map);
+				auto res = system->mpInitializer->Initialize(cam->mSensor, frame, map);
 				map->SetState(res);
 				if (res == MapState::Initialized) {
 					trackState = UserState::Success;
@@ -811,6 +811,7 @@ namespace EdgeSLAM{
 			pUser->MapServerTrajectories.Update(id, T.inv());
 			//check keyframe
 			if (pUser->mbMapping && pUser->mpRefKF) {
+				std::cout << "????" << std::endl;
 				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
 					Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
 				}
@@ -859,6 +860,7 @@ namespace EdgeSLAM{
 	int Tracker::TrackWithLocalMap(LocalMap* pLocalMap, User* user, Frame* cur, float thMaxDesc, float thMinDesc){
 		
 		pLocalMap->UpdateLocalMap(user, cur);
+		std::cout <<"Track::LocalMap::"<< pLocalMap->mvpLocalKFs.size() << " " << pLocalMap->mvpLocalMPs.size() << std::endl;
 		//update visible
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
 		if (nMatch > 0) {
@@ -1209,7 +1211,7 @@ namespace EdgeSLAM{
 		
 		WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 		std::stringstream ss;
-		ss << "/Store?keyword=MappingResult&id=" << nFrameID << "&src=" << user->userName;// << "&type2=" << user->userName;
+		ss << "/Upload?keyword=MappingResult&id=" << nFrameID << "&src=" << user->userName;// << "&type2=" << user->userName;
 		auto res = mpAPI->Send(ss.str(), data.data, sizeof(float)*data.rows);
 		delete mpAPI;
 	}
@@ -1276,7 +1278,7 @@ namespace EdgeSLAM{
 		}
 		data.at<float>(16) = (float)nKF;
 
-		ss << "/Store?keyword=NewFrameForRecon&id=" << id << "&src=" << userName;
+		ss << "/Upload?keyword=NewFrameForRecon&id=" << id << "&src=" << userName;
 		auto res = API.Send(ss.str(), data.data, data.rows * sizeof(float));
 	}
 
@@ -1284,7 +1286,7 @@ namespace EdgeSLAM{
 		{
 			WebAPI* mpAPI = new WebAPI("143.248.6.143", 35005);
 			std::stringstream ss;
-			ss << "/Store?keyword=ReferenceFrame&id=" << id << "&src=" << userName <<"&ts="<<std::fixed<< std::setprecision(6) <<ts<< "&type2=" << userName;
+			ss << "/Upload?keyword=ReferenceFrame&id=" << id << "&src=" << userName <<"&ts="<<std::fixed<< std::setprecision(6) <<ts<< "&type2=" << userName;
 			auto res = mpAPI->Send(ss.str(), data.data, data.rows * sizeof(float));
 			delete mpAPI;
 		}
@@ -1566,7 +1568,7 @@ namespace EdgeSLAM{
 		{
 			WebAPI API("143.248.6.143", 35005);
 			std::stringstream ss;
-			ss << "/Store?keyword=UpdatedLocalMap&id=" << id << "&src=" << user;
+			ss << "/Upload?keyword=UpdatedLocalMap&id=" << id << "&src=" << user;
 			auto res = API.Send(ss.str(), obs.data, obs.rows * sizeof(float));
 		}
 	}

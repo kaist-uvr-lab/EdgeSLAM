@@ -69,24 +69,43 @@ namespace EdgeSLAM {
 
 	}
 
-	Frame::Frame(cv::Mat img, Camera* pCam, int id, double time_stamp):mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam),
-		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx),fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), FRAME_GRID_COLS(pCam->mnGridCols), FRAME_GRID_ROWS(pCam->mnGridRows), mbDistorted(pCam->bDistorted),
+	Frame::Frame(const cv::Mat& img, const cv::Mat& depth, Camera* pCam, int id, const float& bf, const float& thDepth, double time_stamp) :mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam),
+		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx), fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mbf(bf), mThDepth(thDepth), mb(0.0),
+		mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), 
+		FRAME_GRID_COLS(pCam->mnGridCols), FRAME_GRID_ROWS(pCam->mnGridRows), mbDistorted(pCam->bDistorted),
 		mnScaleLevels(Detector->mnScaleLevels), mfScaleFactor(Detector->mfScaleFactor), mfLogScaleFactor(Detector->mfLogScaleFactor), mvScaleFactors(Detector->mvScaleFactors), mvInvScaleFactors(Detector->mvInvScaleFactors), mvLevelSigma2(Detector->mvLevelSigma2), mvInvLevelSigma2(Detector->mvInvLevelSigma2)
 	{
 		mpCamPose = new CameraPose();
 		cv::Mat gray;
 		cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);//COLOR_BGR2GRAY
 		Detector->detectAndCompute(gray, cv::Mat(), mvKeys, mDescriptors);
-		/*FeatureDetector* mpDetector = new ORBDetector(1500);
-		mpDetector->detectAndCompute(imgGray, cv::Mat(), mvKeys, mDescriptors);
-		mnScaleLevels=(mpDetector->mnScaleLevels);
-		mfScaleFactor = (mpDetector->mfScaleFactor);
-		mfLogScaleFactor = (mpDetector->mfLogScaleFactor);
-		mvScaleFactors = (mpDetector->mvScaleFactors);
-		mvInvScaleFactors = (mpDetector->mvInvScaleFactors);
-		mvLevelSigma2 = (mpDetector->mvLevelSigma2);
-		mvInvLevelSigma2 = (mpDetector->mvInvLevelSigma2);*/
 
+		N = mvKeys.size();
+
+		if (mbDistorted)
+			UndistortKeyPoints();
+		else
+			mvKeysUn = mvKeys;
+
+		ComputeStereoFromRGBD(depth);
+
+		mGrid = new std::vector<size_t>*[FRAME_GRID_COLS];
+		for (int i = 0; i < FRAME_GRID_COLS; i++)
+			mGrid[i] = new std::vector<size_t>[FRAME_GRID_ROWS];
+
+		AssignFeaturesToGrid();
+	}
+
+	Frame::Frame(cv::Mat img, Camera* pCam, int id, double time_stamp):mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam),
+		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx),fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mbf(0.0), mThDepth(0.0), mb(0.0),
+		mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), FRAME_GRID_COLS(pCam->mnGridCols), FRAME_GRID_ROWS(pCam->mnGridRows), mbDistorted(pCam->bDistorted),
+		mnScaleLevels(Detector->mnScaleLevels), mfScaleFactor(Detector->mfScaleFactor), mfLogScaleFactor(Detector->mfLogScaleFactor), mvScaleFactors(Detector->mvScaleFactors), mvInvScaleFactors(Detector->mvInvScaleFactors), mvLevelSigma2(Detector->mvLevelSigma2), mvInvLevelSigma2(Detector->mvInvLevelSigma2)
+	{
+		mpCamPose = new CameraPose();
+		cv::Mat gray;
+		cv::cvtColor(img, gray, cv::COLOR_BGR2GRAY);//COLOR_BGR2GRAY
+		Detector->detectAndCompute(gray, cv::Mat(), mvKeys, mDescriptors);
+		
 		N = mvKeys.size();
 
 		if (mbDistorted)
@@ -339,6 +358,30 @@ namespace EdgeSLAM {
 
 		return vIndices;
 	}
+
+	void Frame::ComputeStereoFromRGBD(const cv::Mat& imDepth)
+	{
+		mvuRight = std::vector<float>(N, -1);
+		mvDepth = std::vector<float>(N, -1);
+
+		for (int i = 0; i < N; i++)
+		{
+			const cv::KeyPoint& kp = mvKeys[i];
+			const cv::KeyPoint& kpU = mvKeysUn[i];
+
+			const float& v = kp.pt.y;
+			const float& u = kp.pt.x;
+
+			const float d = imDepth.at<float>(v, u);
+
+			if (d > 0)
+			{
+				mvDepth[i] = d;
+				mvuRight[i] = kpU.pt.x - mbf / d;
+			}
+		}
+	}
+
 	void Frame::UndistortKeyPoints(){
 		cv::Mat mat(N, 2, CV_32F);
 		for (int i = 0; i<N; i++)

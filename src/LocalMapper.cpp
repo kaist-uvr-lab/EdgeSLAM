@@ -48,22 +48,26 @@ namespace EdgeSLAM {
 
 		std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
 		long long ts = start.time_since_epoch().count();
-
+		
 		/*auto now_ms = std::chrono::time_point_cast<std::chrono::milliseconds>(start);
 		auto epoch = now_ms.time_since_epoch();
 		auto value = std::chrono::duration_cast<std::chrono::milliseconds>(epoch);
 		long duration = value.count();*/
 		
 		map->mnNumMappingFrames++;
+		std::cout << "LocalMapping::1" << std::endl;
 		auto pMapper = system->mpLocalMapper;
 		pMapper->ProcessNewKeyFrame(map, targetKF);
+		std::cout << "LocalMapping::2" << std::endl;
 		pMapper->MapPointCulling(map, targetKF);
+		std::cout << "LocalMapping::3" << std::endl;
 		pMapper->CreateNewMapPoints(map, targetKF, ts);
+		std::cout << "LocalMapping::4" << std::endl;
 		if(map->mnNumMappingFrames == 1)
 			pMapper->SearchInNeighbors(map, targetKF);
 		
 		//pool->EnqueueJob(PlaneProcessor::EstimateLocalMapPlanes, system, map, targetKF);
-		
+		std::cout << "LocalMapping::5" << std::endl;
 		map->mbAbortBA = false;
 		if (map->mnNumMappingFrames == 1 && !map->stopRequested())
 		{
@@ -80,7 +84,7 @@ namespace EdgeSLAM {
 	
 		/*if(targetKF->mbSendLocalMap)
 			pool->EnqueueJob(LocalMapper::SendLocalMap, system, targetKF, ts);*/
-
+		std::cout << "LocalMapping::End" << std::endl;
 		pool->EnqueueJob(LoopCloser::ProcessLoopClosing, system, map, targetKF);
 		//pool->EnqueueJob(SendKeyFrameInformation, system, "SLAMServer", map, targetKF);
 		map->mnNumMappingFrames--;
@@ -169,7 +173,7 @@ namespace EdgeSLAM {
 
 		WebAPI API("143.248.6.143", 35005);
 		std::stringstream ss;
-		ss << "/Store?keyword=UpdatedLocalMap&id=" << targetKF->mnFrameId << "&src=" << targetKF->sourceName;
+		ss << "/Upload?keyword=UpdatedLocalMap&id=" << targetKF->mnFrameId << "&src=" << targetKF->sourceName;
 		//std::chrono::high_resolution_clock::time_point s = std::chrono::high_resolution_clock::now();
 		auto res = API.Send(ss.str(), pts.data, pts.rows * sizeof(float));
 
@@ -226,7 +230,7 @@ namespace EdgeSLAM {
 		//cv::vconcat(data, encoded, data);
 		
 		pUser->mnUsed--;
-		ss << "/Store?keyword=NewKeyFrame&id=" << targetKF->mnId << "&src=" << name;// << "&type2=" << user->userName;
+		ss << "/Upload?keyword=NewKeyFrame&id=" << targetKF->mnId << "&src=" << name;// << "&type2=" << user->userName;
 		auto res = API.Send(ss.str(), vdata, len);
 		free(vdata);
 	}
