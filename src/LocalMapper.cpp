@@ -247,11 +247,11 @@ namespace EdgeSLAM {
 						pMP->UpdateNormalAndDepth();
 						pMP->ComputeDistinctiveDescriptors();
 					}
-					//else 
-					//{
-					//	// this can only happen for new stereo points inserted by the Tracking
-					//	map->mlpNewMPs.push_back(pMP);
-					//}
+					else 
+					{
+						// this can only happen for new stereo points inserted by the Tracking
+						map->mlpNewMPs.push_back(pMP);
+					}
 				}
 			}
 		}

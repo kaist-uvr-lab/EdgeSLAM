@@ -702,22 +702,34 @@ namespace EdgeSLAM{
 				//initialization
 				auto res = system->mpInitializer->Initialize(cam->mSensor, frame, map);
 				map->SetState(res);
+
 				if (res == MapState::Initialized) {
 					trackState = UserState::Success;
-					auto kf1 = system->mpInitializer->mpInitKeyFrame1;
-					auto kf2 = system->mpInitializer->mpInitKeyFrame2;
+					if (cam->mSensor == Sensor::RGBD || cam->mSensor == Sensor::STEREO) {
+						auto kf1 = system->mpInitializer->mpInitKeyFrame1;
+						kf1->sourceName = user;
+						map->mvpKeyFrameOrigins.push_back(kf1);
+						pUser->mpRefKF = kf1;
+						pUser->mnLastKeyFrameID = frame->mnFrameID;
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
+					}
+					if (cam->mSensor == Sensor::MONOCULAR) {
+						
+						auto kf1 = system->mpInitializer->mpInitKeyFrame1;
+						auto kf2 = system->mpInitializer->mpInitKeyFrame2;
 
-					kf1->sourceName = user;
-					kf2->sourceName = user;
+						kf1->sourceName = user;
+						kf2->sourceName = user;
 
-					map->mvpKeyFrameOrigins.push_back(kf1);
-					/*user->mapKeyFrames[kf1->mnId] = kf1;
-					user->mapKeyFrames[kf2->mnId] = kf2;*/
-					pUser->mpRefKF = kf2;
-					pUser->mnLastKeyFrameID = frame->mnFrameID;
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2);
-
+						map->mvpKeyFrameOrigins.push_back(kf1);
+						/*user->mapKeyFrames[kf1->mnId] = kf1;
+						user->mapKeyFrames[kf2->mnId] = kf2;*/
+						pUser->mpRefKF = kf2;
+						pUser->mnLastKeyFrameID = frame->mnFrameID;
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2);
+					}
+					
 					for (int i = 0; i < frame->N; i++)
 					{
 						if (frame->mvpMapPoints[i])
@@ -730,7 +742,8 @@ namespace EdgeSLAM{
 					}
 				}
 			}
-		}else if (mapState == MapState::Initialized) {
+		}
+		else if (mapState == MapState::Initialized) {
 			bool bTrack = false;
 			if (userState == UserState::NotEstimated || userState == UserState::Failed) {
 				//global localization
@@ -800,7 +813,7 @@ namespace EdgeSLAM{
 			//pose update
 			cv::Mat T = frame->GetPose();
 			cv::Mat R = T.rowRange(0, 3).colRange(0, 3);
-			cv::Mat t = T.rowRange(0, 3).col(3);
+			cv::Mat   t = T.rowRange(0, 3).col(3);
 			R.convertTo(R, CV_64FC1);
 			t.convertTo(t, CV_64FC1);
 			pUser->mpKalmanFilter->fillMeasurements(t,R);
@@ -811,7 +824,6 @@ namespace EdgeSLAM{
 			pUser->MapServerTrajectories.Update(id, T.inv());
 			//check keyframe
 			if (pUser->mbMapping && pUser->mpRefKF) {
-				std::cout << "????" << std::endl;
 				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
 					Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
 				}
@@ -865,6 +877,8 @@ namespace EdgeSLAM{
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
 		if (nMatch > 0) {
 			float thRadius = 1.0;
+			if (user->mpCamera->mSensor == Sensor::RGBD)
+				thRadius = 3.0;
 			if (cur->mnFrameID < user->mnLastRelocFrameId + 2)
 				thRadius = 5.0;
 
@@ -1142,11 +1156,11 @@ namespace EdgeSLAM{
 		if (cur->mnFrameID<nLastRelocFrameID + nMaxFrames && nKFs>nMaxFrames){
 			return false;
 		}
-
+		
 		// Tracked MapPoints in the reference keyframe
 		int nMinObs = 3;
 		if (nKFs <= 2)
-			nMinObs = 2;
+			nMinObs = nKFs;
 		int nRefMatches = ref->TrackedMapPoints(nMinObs);
 
 		// Local Mapping accept keyframes?
@@ -1161,8 +1175,10 @@ namespace EdgeSLAM{
 		//Condition 1c: tracking is weak
 		//const bool c1c = mSensor != System::MONOCULAR && (mnMatchesInliers<nRefMatches*0.25 || bNeedToInsertClose);
 		// Condition 2: Few tracked points compared to reference keyframe. Lots of visual odometry compared to map matches.
-		const bool c2 = (nMatchesInliers<nRefMatches*thRefRatio) && nMatchesInliers>15;
+		const bool c2 = (nMatchesInliers<nRefMatches*thRefRatio) && nMatchesInliers>15 || nRefMatches < 100;
 		
+		//std::cout << "need new keyframe " <<c1a<<" "<<c1b<<" "<<c2 <<" "<<nMatchesInliers<<" "<<nRefMatches<<" "<<thRefRatio << std::endl;
+
 		if ((c1a || c1b) && c2)
 		{
 			// If the mapping accepts keyframes, insert keyframe.
@@ -1188,6 +1204,52 @@ namespace EdgeSLAM{
 		user->mpRefKF = pKF;
 		user->mbNewKF = true;
 		user->mnLastKeyFrameID = cur->mnFrameID;
+
+		if (user->mpCamera->mSensor == Sensor::RGBD) {
+
+			std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
+			long long ts = start.time_since_epoch().count();
+			
+			cv::Mat Rwc = cur->GetRotation().t();
+			cv::Mat twc = cur->GetCameraCenter();
+
+			std::vector<std::pair<float, int> > vDepthIdx;
+			vDepthIdx.reserve(cur->N);
+
+			int nnew = 0;
+			for (int i = 0; i < cur->N; i++) {
+				auto pMPi = cur->mvpMapPoints[i];
+				if (pMPi && !pMPi->isBad() && !cur->mvbOutliers[i])
+					continue;
+				if (cur->mvDepth[i] < 0.0)
+					continue;
+				vDepthIdx.push_back(std::make_pair(cur->mvDepth[i], i));
+				
+			}
+			if (!vDepthIdx.empty())
+			{
+				sort(vDepthIdx.begin(), vDepthIdx.end());
+				
+				for (size_t j = 0; j < vDepthIdx.size(); j++)
+				{
+					int i = vDepthIdx[j].second;
+					cv::Mat x3D = cur->UnprojectStereo(i, Rwc, twc);
+					MapPoint* pNewMP = new MapPoint(x3D, pKF, map, ts);
+					pNewMP->AddObservation(pKF, i);
+					pKF->AddMapPoint(pNewMP, i);
+					pNewMP->ComputeDistinctiveDescriptors();
+					pNewMP->UpdateNormalAndDepth();
+					map->AddMapPoint(pNewMP);
+					cur->mvpMapPoints[i] = pNewMP;
+					cur->mvbOutliers[i] = false;
+					nnew++;
+					if (vDepthIdx[j].first > cur->mThDepth && nnew > 100)
+						break;
+				}
+			}
+			//std::cout << "new mp from depth::" <<nnew<< std::endl;
+		}
+
 		pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, pKF);
 		map->SetNotStop(false);
 		user->KeyFrames.Update(cur->mnFrameID, pKF);

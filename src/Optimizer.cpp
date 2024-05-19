@@ -67,6 +67,7 @@ namespace EdgeSLAM {
 		}
 
 		const float thHuber2D = sqrt(5.99);
+		const float thHuber3D = sqrt(7.815);
 
 		// Set MapPoint vertices
 		for (size_t i = 0; i<vpMP.size(); i++)
@@ -97,30 +98,58 @@ namespace EdgeSLAM {
 
 				const cv::KeyPoint &kpUn = pKF->mvKeysUn[mit->second];
 
-				Eigen::Matrix<double, 2, 1> obs;
-				obs << kpUn.pt.x, kpUn.pt.y;
+				if (pKF->mvuRight[mit->second] < 0) {
+					Eigen::Matrix<double, 2, 1> obs;
+					obs << kpUn.pt.x, kpUn.pt.y;
 
-				g2o::EdgeSE3ProjectXYZ* e = new g2o::EdgeSE3ProjectXYZ();
+					g2o::EdgeSE3ProjectXYZ* e = new g2o::EdgeSE3ProjectXYZ();
 
-				e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-				e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
-				e->setMeasurement(obs);
-				const float &invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
-				e->setInformation(Eigen::Matrix2d::Identity()*invSigma2);
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setMeasurement(obs);
+					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
+					e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
 
-				if (bRobust)
-				{
-					g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
-					e->setRobustKernel(rk);
-					rk->setDelta(thHuber2D);
+					if (bRobust)
+					{
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(thHuber2D);
+					}
+
+					e->fx = pKF->fx;
+					e->fy = pKF->fy;
+					e->cx = pKF->cx;
+					e->cy = pKF->cy;
+
+					optimizer.addEdge(e);
 				}
+				else {
+					Eigen::Matrix<double, 3, 1> obs;
+					obs << kpUn.pt.x, kpUn.pt.y, pKF->mvuRight[mit->second];
 
-				e->fx = pKF->fx;
-				e->fy = pKF->fy;
-				e->cx = pKF->cx;
-				e->cy = pKF->cy;
+					g2o::EdgeStereoSE3ProjectXYZ* e = new g2o::EdgeStereoSE3ProjectXYZ();
 
-				optimizer.addEdge(e);
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setMeasurement(obs);
+					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
+					e->setInformation(Eigen::Matrix3d::Identity() * invSigma2);
+
+					if (bRobust)
+					{
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(thHuber3D);
+					}
+
+					e->fx = pKF->fx;
+					e->fy = pKF->fy;
+					e->cx = pKF->cx;
+					e->cy = pKF->cy;
+					e->bf = pKF->mbf;
+					optimizer.addEdge(e);
+				}
 			}
 
 			if (nEdges == 0)
@@ -164,7 +193,7 @@ namespace EdgeSLAM {
 		for (size_t i = 0; i<vpMP.size(); i++)
 		{
 			if (vbNotIncludedMP[i])
-				continue;
+				continue; 
 
 			MapPoint* pMP = vpMP[i];
 
@@ -214,8 +243,13 @@ namespace EdgeSLAM {
 		vpEdgesMono.reserve(N);
 		vnIndexEdgeMono.reserve(N);
 		
-		float deltaMono = sqrt(5.991);
+		std::vector<g2o::EdgeStereoSE3ProjectXYZOnlyPose*> vpEdgesStereo;
+		std::vector<size_t> vnIndexEdgeStereo;
+		vpEdgesStereo.reserve(N);
+		vnIndexEdgeStereo.reserve(N);
 
+		float deltaMono = sqrt(5.991);
+		const float deltaStereo = sqrt(7.815);
 		{
 			//std::unique_lock<std::mutex> lock(MapPoint::mGlobalMutex);
 
@@ -229,39 +263,74 @@ namespace EdgeSLAM {
 					//	pFrame->mvbOutliers[i] = true;
 					//	continue;
 					//}
+					if (pFrame->mvuRight[i] < 0) {
+						nInitialCorrespondences++;
+						pFrame->mvbOutliers[i] = false;
 
-					nInitialCorrespondences++;
-					pFrame->mvbOutliers[i] = false;
+						Eigen::Matrix<double, 2, 1> obs;
+						cv::KeyPoint& kpUn = pFrame->mvKeysUn[i];
+						obs << kpUn.pt.x, kpUn.pt.y;
 
-					Eigen::Matrix<double, 2, 1> obs;
-					cv::KeyPoint &kpUn = pFrame->mvKeysUn[i];
-					obs << kpUn.pt.x, kpUn.pt.y;
+						g2o::EdgeSE3ProjectXYZOnlyPose* e = new g2o::EdgeSE3ProjectXYZOnlyPose();
 
-					g2o::EdgeSE3ProjectXYZOnlyPose* e = new g2o::EdgeSE3ProjectXYZOnlyPose();
+						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(0)));
+						e->setMeasurement(obs);
+						float invSigma2 = pFrame->mvInvLevelSigma2[kpUn.octave];
+						e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
 
-					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(0)));
-					e->setMeasurement(obs);
-					float invSigma2 = pFrame->mvInvLevelSigma2[kpUn.octave];
-					e->setInformation(Eigen::Matrix2d::Identity()*invSigma2);
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(deltaMono);
 
-					g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
-					e->setRobustKernel(rk);
-					rk->setDelta(deltaMono);
+						e->fx = pFrame->fx;
+						e->fy = pFrame->fy;
+						e->cx = pFrame->cx;
+						e->cy = pFrame->cy;
+						cv::Mat Xw = pMP->GetWorldPos();
+						e->Xw[0] = Xw.at<float>(0);
+						e->Xw[1] = Xw.at<float>(1);
+						e->Xw[2] = Xw.at<float>(2);
 
-					e->fx = pFrame->fx;
-					e->fy = pFrame->fy;
-					e->cx = pFrame->cx;
-					e->cy = pFrame->cy;
-					cv::Mat Xw = pMP->GetWorldPos();
-					e->Xw[0] = Xw.at<float>(0);
-					e->Xw[1] = Xw.at<float>(1);
-					e->Xw[2] = Xw.at<float>(2);
+						optimizer.addEdge(e);
 
-					optimizer.addEdge(e);
+						vpEdgesMono.push_back(e);
+						vnIndexEdgeMono.push_back(i);
+					}
+					else {
+						nInitialCorrespondences++;
+						pFrame->mvbOutliers[i] = false;
 
-					vpEdgesMono.push_back(e);
-					vnIndexEdgeMono.push_back(i);
-				}
+						Eigen::Matrix<double, 3, 1> obs;
+						cv::KeyPoint& kpUn = pFrame->mvKeysUn[i];
+						obs << kpUn.pt.x, kpUn.pt.y, pFrame->mvuRight[i];
+
+						g2o::EdgeStereoSE3ProjectXYZOnlyPose* e = new g2o::EdgeStereoSE3ProjectXYZOnlyPose();
+
+						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(0)));
+						e->setMeasurement(obs);
+						float invSigma2 = pFrame->mvInvLevelSigma2[kpUn.octave];
+						e->setInformation(Eigen::Matrix3d::Identity() * invSigma2);
+
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(deltaStereo);
+
+						e->fx = pFrame->fx;
+						e->fy = pFrame->fy;
+						e->cx = pFrame->cx;
+						e->cy = pFrame->cy;
+						e->bf = pFrame->mbf;
+
+						cv::Mat Xw = pMP->GetWorldPos();
+						e->Xw[0] = Xw.at<float>(0);
+						e->Xw[1] = Xw.at<float>(1);
+						e->Xw[2] = Xw.at<float>(2);
+
+						optimizer.addEdge(e);
+						vpEdgesStereo.push_back(e);
+						vnIndexEdgeStereo.push_back(i);
+					}
+				}//pMP
 
 			}
 		}
@@ -274,6 +343,7 @@ namespace EdgeSLAM {
 		// We perform 4 optimizations, after each optimization we classify observation as inlier/outlier
 		// At the next optimization, outliers are not included, but at the end they can be classified as inliers again.
 		float chi2Mono[4] = { 5.991,5.991,5.991,5.991 };
+		const float chi2Stereo[4] = { 7.815,7.815,7.815, 7.815 };
 		int its[4] = { 10,10,10,10 };
 
 		int nBad = 0;
@@ -308,6 +378,34 @@ namespace EdgeSLAM {
 				{
 					pFrame->mvbOutliers[idx] = false;
 					e->setLevel(0);
+				}
+
+				if (it == 2)
+					e->setRobustKernel(0);
+			}
+			for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+			{
+				g2o::EdgeStereoSE3ProjectXYZOnlyPose* e = vpEdgesStereo[i];
+
+				const size_t idx = vnIndexEdgeStereo[i];
+
+				if (pFrame->mvbOutliers[idx])
+				{
+					e->computeError();
+				}
+
+				const float chi2 = e->chi2();
+
+				if (chi2 > chi2Stereo[it])
+				{
+					pFrame->mvbOutliers[idx] = true;
+					e->setLevel(1);
+					nBad++;
+				}
+				else
+				{
+					e->setLevel(0);
+					pFrame->mvbOutliers[idx] = false;
 				}
 
 				if (it == 2)
@@ -433,7 +531,17 @@ namespace EdgeSLAM {
 		std::vector<MapPoint*> vpMapPointEdgeMono;
 		vpMapPointEdgeMono.reserve(nExpectedSize);
 
+		std::vector<g2o::EdgeStereoSE3ProjectXYZ*> vpEdgesStereo;
+		vpEdgesStereo.reserve(nExpectedSize);
+
+		std::vector<KeyFrame*> vpEdgeKFStereo;
+		vpEdgeKFStereo.reserve(nExpectedSize);
+
+		std::vector<MapPoint*> vpMapPointEdgeStereo;
+		vpMapPointEdgeStereo.reserve(nExpectedSize);
+
 		const float thHuberMono = sqrt(5.991);
+		const float thHuberStereo = sqrt(7.815);
 
 		for (std::list<MapPoint*>::iterator lit = lLocalMapPoints.begin(), lend = lLocalMapPoints.end(); lit != lend; lit++)
 		{
@@ -456,30 +564,59 @@ namespace EdgeSLAM {
 				{
 					const cv::KeyPoint &kpUn = pKFi->mvKeysUn[mit->second];
 
-					Eigen::Matrix<double, 2, 1> obs;
-					obs << kpUn.pt.x, kpUn.pt.y;
+					if (pKFi->mvuRight[mit->second] < 0) {
+						Eigen::Matrix<double, 2, 1> obs;
+						obs << kpUn.pt.x, kpUn.pt.y;
 
-					g2o::EdgeSE3ProjectXYZ* e = new g2o::EdgeSE3ProjectXYZ();
+						g2o::EdgeSE3ProjectXYZ* e = new g2o::EdgeSE3ProjectXYZ();
 
-					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
-					e->setMeasurement(obs);
-					const float &invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
-					e->setInformation(Eigen::Matrix2d::Identity()*invSigma2);
+						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
+						e->setMeasurement(obs);
+						const float& invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
+						e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
 
-					g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
-					e->setRobustKernel(rk);
-					rk->setDelta(thHuberMono);
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(thHuberMono);
 
-					e->fx = pKFi->fx;
-					e->fy = pKFi->fy;
-					e->cx = pKFi->cx;
-					e->cy = pKFi->cy;
+						e->fx = pKFi->fx;
+						e->fy = pKFi->fy;
+						e->cx = pKFi->cx;
+						e->cy = pKFi->cy;
 
-					optimizer.addEdge(e);
-					vpEdgesMono.push_back(e);
-					vpEdgeKFMono.push_back(pKFi);
-					vpMapPointEdgeMono.push_back(pMP);
+						optimizer.addEdge(e);
+						vpEdgesMono.push_back(e);
+						vpEdgeKFMono.push_back(pKFi);
+						vpMapPointEdgeMono.push_back(pMP);
+					}
+					else {
+						Eigen::Matrix<double, 3, 1> obs;
+						obs << kpUn.pt.x, kpUn.pt.y, pKFi->mvuRight[mit->second];
+
+						g2o::EdgeStereoSE3ProjectXYZ* e = new g2o::EdgeStereoSE3ProjectXYZ();
+
+						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
+						e->setMeasurement(obs);
+						const float& invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
+						e->setInformation(Eigen::Matrix3d::Identity() * invSigma2);
+
+						g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+						e->setRobustKernel(rk);
+						rk->setDelta(thHuberStereo);
+
+						e->fx = pKFi->fx;
+						e->fy = pKFi->fy;
+						e->cx = pKFi->cx;
+						e->cy = pKFi->cy;
+						e->bf = pKFi->mbf;
+
+						optimizer.addEdge(e);
+						vpEdgesStereo.push_back(e);
+						vpEdgeKFStereo.push_back(pKFi);
+						vpMapPointEdgeStereo.push_back(pMP);
+					}
 				}
 			}
 		}
@@ -516,6 +653,21 @@ namespace EdgeSLAM {
 
 				e->setRobustKernel(0);
 			}
+			for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+			{
+				g2o::EdgeStereoSE3ProjectXYZ* e = vpEdgesStereo[i];
+				MapPoint* pMP = vpMapPointEdgeStereo[i];
+
+				if (pMP->isBad())
+					continue;
+
+				if (e->chi2() > 7.815 || !e->isDepthPositive())
+				{
+					e->setLevel(1);
+				}
+
+				e->setRobustKernel(0);
+			}
 			// Optimize again without the outliers
 			optimizer.initializeOptimization(0);
 			optimizer.optimize(10);
@@ -537,6 +689,20 @@ namespace EdgeSLAM {
 			if (e->chi2()>5.991 || !e->isDepthPositive())
 			{
 				KeyFrame* pKFi = vpEdgeKFMono[i];
+				vToErase.push_back(std::make_pair(pKFi, pMP));
+			}
+		}
+		for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+		{
+			g2o::EdgeStereoSE3ProjectXYZ* e = vpEdgesStereo[i];
+			MapPoint* pMP = vpMapPointEdgeStereo[i];
+
+			if (pMP->isBad())
+				continue;
+
+			if (e->chi2() > 7.815 || !e->isDepthPositive())
+			{
+				KeyFrame* pKFi = vpEdgeKFStereo[i];
 				vToErase.push_back(std::make_pair(pKFi, pMP));
 			}
 		}

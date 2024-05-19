@@ -246,7 +246,61 @@ namespace EdgeSLAM {
 
 	MapState Initializer::StereoInitialization(Frame* pCur, Map* pMap){
 	
-		return MapState::NotInitialized;
+		if(pCur->N < 500)
+			return MapState::NotInitialized;
+
+		std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
+		long long ts = start.time_since_epoch().count();
+
+		pCur->reset_map_points();
+		pCur->SetPose(cv::Mat::eye(4, 4, CV_32F));
+		cv::Mat R = pCur->GetRotation();
+		cv::Mat t = pCur->GetTranslation();
+
+		// Create KeyFrame
+		KeyFrame* pKFini = new KeyFrame(pCur, pMap);
+
+		// Insert KeyFrame in the map
+		pMap->AddKeyFrame(pKFini);
+		pKFini->ComputeBoW();
+		mpInitKeyFrame1 = pKFini;
+		
+		// Create MapPoints and asscoiate to KeyFrame
+		for (int i = 0; i < pCur->N; i++)
+		{
+			float z = pCur->mvDepth[i];
+			if (z > 0)
+			{
+				cv::Mat x3D = pCur->UnprojectStereo(i,R,t);
+				MapPoint* pNewMP = new MapPoint(x3D, pKFini, pMap, ts);
+				pNewMP->AddObservation(pKFini, i);
+				pKFini->AddMapPoint(pNewMP, i);
+				pNewMP->ComputeDistinctiveDescriptors();
+				pNewMP->UpdateNormalAndDepth();
+				pMap->AddMapPoint(pNewMP);
+				pCur->mvpMapPoints[i] = pNewMP;
+				pCur->mvbOutliers[i] = false;
+			}
+		}
+
+		//mpLocalMapper->InsertKeyFrame(pKFini);
+
+		//mLastFrame = Frame(mCurrentFrame);
+		//mnLastKeyFrameId = mCurrentFrame.mnId;
+		//mpLastKeyFrame = pKFini;
+
+		//mvpLocalKeyFrames.push_back(pKFini);
+		//mvpLocalMapPoints = mpMap->GetAllMapPoints();
+		//mpReferenceKF = pKFini;
+		//mCurrentFrame.mpReferenceKF = pKFini;
+
+		//mpMap->SetReferenceMapPoints(mvpLocalMapPoints);
+
+		//mpMap->mvpKeyFrameOrigins.push_back(pKFini);
+
+		//mpMapDrawer->SetCurrentCameraPose(mCurrentFrame.mTcw);
+
+		return MapState::Initialized;
 	}
 
 	MapState Initializer::MonocularInitialization(Frame* pCur, Map* pMap){

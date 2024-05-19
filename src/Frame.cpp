@@ -20,7 +20,7 @@ namespace EdgeSLAM {
 	{
 		
 	}
-
+	//Not used
 	Frame::Frame(cv::Mat img, cv::Mat data, Camera* pCam, int id, double time_stamp) :mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam), mnShared(0),
 		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx), fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), FRAME_GRID_COLS(pCam->mnGridCols), FRAME_GRID_ROWS(pCam->mnGridRows), mbDistorted(pCam->bDistorted),
 		mnScaleLevels(Detector->mnScaleLevels), mfScaleFactor(Detector->mfScaleFactor), mfLogScaleFactor(Detector->mfLogScaleFactor), mvScaleFactors(Detector->mvScaleFactors), mvInvScaleFactors(Detector->mvInvScaleFactors), mvLevelSigma2(Detector->mvLevelSigma2), mvInvLevelSigma2(Detector->mvInvLevelSigma2)
@@ -69,6 +69,7 @@ namespace EdgeSLAM {
 
 	}
 
+	//RGBD
 	Frame::Frame(const cv::Mat& img, const cv::Mat& depth, Camera* pCam, int id, const float& bf, const float& thDepth, double time_stamp) :mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam),
 		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx), fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mbf(bf), mThDepth(thDepth), mb(0.0),
 		mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), 
@@ -86,7 +87,7 @@ namespace EdgeSLAM {
 			UndistortKeyPoints();
 		else
 			mvKeysUn = mvKeys;
-
+		mb = mbf / fx;
 		ComputeStereoFromRGBD(depth);
 
 		mGrid = new std::vector<size_t>*[FRAME_GRID_COLS];
@@ -96,6 +97,7 @@ namespace EdgeSLAM {
 		AssignFeaturesToGrid();
 	}
 
+	//RGB
 	Frame::Frame(cv::Mat img, Camera* pCam, int id, double time_stamp):mnFrameID(id), mdTimeStamp(time_stamp), mpCamera(pCam),
 		K(pCam->K), D(pCam->D), InvK(pCam->Kinv), fx(pCam->fx),fy(pCam->fy), cx(pCam->cx), cy(pCam->cy), invfx(pCam->invfx), invfy(pCam->invfy), mbf(0.0), mThDepth(0.0), mb(0.0),
 		mnMinX(pCam->u_min), mnMaxX(pCam->u_max), mnMinY(pCam->v_min), mnMaxY(pCam->v_max), mfGridElementWidthInv(pCam->mfGridElementWidthInv), mfGridElementHeightInv(pCam->mfGridElementHeightInv), FRAME_GRID_COLS(pCam->mnGridCols), FRAME_GRID_ROWS(pCam->mnGridRows), mbDistorted(pCam->bDistorted),
@@ -112,6 +114,9 @@ namespace EdgeSLAM {
 			UndistortKeyPoints();
 		else
 			mvKeysUn = mvKeys;
+
+		mvuRight = std::vector<float>(N, -1);
+		mvDepth = std::vector<float>(N, -1);
 
 		mGrid = new std::vector<size_t>*[FRAME_GRID_COLS];
 		for (int i = 0; i < FRAME_GRID_COLS; i++)
@@ -286,6 +291,17 @@ namespace EdgeSLAM {
 			std::vector<cv::Mat> vCurrentDesc = Converter::toDescriptorVector(mDescriptors);
 			mpVoc->transform(vCurrentDesc, mBowVec, mFeatVec, 4);  // 5 is better
 		}
+	}
+
+	cv::Mat Frame::UnprojectStereo(const int& i, const cv::Mat& R, const cv::Mat& t)
+	{
+		const float z = mvDepth[i];
+		const float u = mvKeysUn[i].pt.x;
+		const float v = mvKeysUn[i].pt.y;
+		const float x = (u - cx) * z * invfx;
+		const float y = (v - cy) * z * invfy;
+		cv::Mat x3Dc = (cv::Mat_<float>(3, 1) << x, y, z);
+		return R * x3Dc + t;
 	}
 
 	void Frame::SetPose(const cv::Mat &Tcw) {

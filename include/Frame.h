@@ -42,6 +42,7 @@ namespace EdgeSLAM {
 		bool is_in_image(float x, float y, float z = 1.0);
 		void reset_map_points();
 		void check_replaced_map_points();
+		cv::Mat UnprojectStereo(const int& i, const cv::Mat& R, const cv::Mat& t);
 	public:
 		std::atomic<int> mnShared;
 		int mnKeyFrameId;
