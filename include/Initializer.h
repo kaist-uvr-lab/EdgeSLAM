@@ -5,6 +5,7 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
 #include <stack>
+#include <Sensor.h>
 
 namespace EdgeSLAM {
 	enum class Sensor;
@@ -15,7 +16,7 @@ namespace EdgeSLAM {
 	class FeatureTracker;
 	class Initializer {
 	public:
-		Initializer(int nMinFeatures = 100, int nMinTriangulatedPoints = 100, int nMaxIdDistBetweenIntializingFrames = 10, int nNumOfFailuresAfterWichNumMinTriangulatedPointsIsHalved = 20);
+		Initializer(int nMinFeatures = 100, int nMinTriangulatedPoints = 100, int nMaxIdDistBetweenIntializingFrames = 15, int nNumOfFailuresAfterWichNumMinTriangulatedPointsIsHalved = 20);
 		virtual ~Initializer();
 	public:
 		int mnMinFeatures, mnMinTriangulatedPoints, mnNumFailures, mnMaxIdDistBetweenIntializingFrames, mnNumOfFailuresAfterWichNumMinTriangulatedPointsIsHalved;
@@ -31,7 +32,7 @@ namespace EdgeSLAM {
 		*/
 		void Reset();
 		void Init(Frame* pRef);
-		MapState Initialize(Sensor sensor, Frame* pCur, Map* pMap);
+		MapState Initialize(BaseSLAM::CameraSensor sensor, Frame* pCur, Map* pMap);
 		MapState MonocularInitialization(Frame* pCur, Map* pMap);
 		MapState StereoInitialization(Frame* pCur, Map* pMap);
 

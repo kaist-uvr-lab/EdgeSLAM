@@ -4,6 +4,7 @@
 
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
+#include <Sensor.h>
 
 namespace EdgeSLAM {
 	enum class Sensor;
@@ -18,7 +19,8 @@ namespace EdgeSLAM {
 	public:
 		bool is_in_image(float x, float y, float z);
 	public:
-		Sensor mSensor;
+		BaseSLAM::CameraSensor mCamSensor;
+		BaseSLAM::IMUSensor mImuSensor;
 		int mnWidth, mnHeight;
 		float fx, fy, cx, cy, invfx, invfy;
 		cv::Mat K, D, Kinv;
@@ -31,7 +33,7 @@ namespace EdgeSLAM {
 		float mfGridElementWidthInv, mfGridElementHeightInv;
 		//std::vector<std::size_t>** mGrid;
 		//depth
-		float mThDepth, mDepthMapFactor, mbf;
+		float mThDepth, mDepthMapFactor, mbf, mb;
 	private:
 		void undistort_image_bounds();
 	};

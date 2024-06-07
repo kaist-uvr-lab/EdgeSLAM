@@ -49,8 +49,7 @@ namespace EdgeSLAM
 
 		enum { HARRIS_SCORE = 0, FAST_SCORE = 1 };
 
-		ORBextractor(int nfeatures, float scaleFactor, int nlevels,
-			int iniThFAST, int minThFAST);
+		ORBextractor(int nfeatures, float scaleFactor, int nlevels, int iniThFAST, int minThFAST);
 
 		~ORBextractor() {}
 
@@ -61,7 +60,7 @@ namespace EdgeSLAM
 			std::vector<cv::KeyPoint>& keypoints,
 			cv::OutputArray descriptors);
 		void Compute(cv::InputArray _image, cv::InputArray _mask, std::vector<cv::KeyPoint>& _keypoints, cv::OutputArray _descriptors);
-
+		void computeDescriptors(const cv::Mat& image, std::vector<cv::KeyPoint>& keypoints, cv::Mat& descriptors);
 		int inline GetLevels() {
 			return nlevels;
 		}
@@ -87,15 +86,13 @@ namespace EdgeSLAM
 		}
 
 		//std::vector<cv::Mat> mvImagePyramid;
-
+		std::vector<cv::Point> pattern;
 	protected:
 
 		void ComputePyramid(cv::Mat image, std::vector<cv::Mat>& vImagePyramid);
 		void ComputeKeyPointsOctTree(std::vector<cv::Mat> vImagePyramid, std::vector<std::vector<cv::KeyPoint> >& allKeypoints);
 		std::vector<cv::KeyPoint> DistributeOctTree(const std::vector<cv::KeyPoint>& vToDistributeKeys, const int &minX,
 			const int &maxX, const int &minY, const int &maxY, const int &nFeatures, const int &level);
-
-		std::vector<cv::Point> pattern;
 
 		int nfeatures;
 		float scaleFactor; //double ?? float??

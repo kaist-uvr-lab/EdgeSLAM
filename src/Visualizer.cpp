@@ -575,7 +575,7 @@ namespace EdgeSLAM {
 							tpt.x = aaa.at<float>(0);
 							tpt.y = aaa.at<float>(1);
 							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 5, cv::Scalar(0, 255, 0), -1);
+							cv::circle(tempVis, tpt, 5, Segmentator::mvObjectLabelColors[id], -1);
 						}
 					}
 					{

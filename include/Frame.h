@@ -25,18 +25,16 @@ namespace EdgeSLAM {
 	class FeatureTracker;
 	class MapPoint;
 	class TrackPoint;
-	class Frame : public BaseSLAM::AbstractFrame{
+	class Frame{
 	public:
 		Frame();
 		Frame(const Frame &src);
-		Frame(cv::Mat img, cv::Mat data, Camera* pCam, int id, double time_stamp = 0.0);
-		Frame(const cv::Mat& img, const cv::Mat& depth, Camera* pCam, int id, const float& bf, const float& thDepth, double time_stamp = 0.0);
-		Frame(cv::Mat img, Camera* pCam, int id, double time_stamp = 0.0);
+		Frame(const cv::Mat& imGray, const cv::Mat& imDepth, Camera* pCam, int id, double time_stamp = 0.0);
+		Frame(const cv::Mat& imGray, Camera* pCam, int id, double time_stamp = 0.0);
 		virtual ~Frame();
 	public:
-		bool isBad(){
-			return mbBad;
-		}
+		
+		void SetBadFlag(){}
 		bool is_in_frustum(MapPoint* pMP, TrackPoint* pTP, float viewingCosLimit);
 		bool is_in_frustum(MapPoint* pMP, float viewingCosLimit);
 		bool is_in_image(float x, float y, float z = 1.0);

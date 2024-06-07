@@ -11,6 +11,7 @@
 #include <ConcurrentSet.h>
 #include <ConcurrentVector.h>
 #include <atomic>
+
 //#include <ORBVocabulary.h>
 
 namespace EdgeSLAM {
@@ -28,12 +29,6 @@ namespace EdgeSLAM {
 	class ObjectNode;
 	class Node;
 
-	enum class Sensor {
-		MONOCULAR = 0,
-		STEREO = 1,
-		RGBD = 2
-	};
-	
 	class SLAM {
 		
 	public:

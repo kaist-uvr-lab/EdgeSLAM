@@ -15,6 +15,9 @@ namespace EdgeSLAM {
 	void FeatureTracker::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors) {
 		detector->detectAndCompute(image, mask, keypoints, descriptors);
 	}
+	void FeatureTracker::computeDescriptor(const cv::Mat& image, std::vector<cv::KeyPoint>& keypoints, cv::Mat& descriptors) {
+		detector->computeDescriptor(image, keypoints, descriptors);
+	}
 	int FeatureTracker::match(cv::Mat desc1, cv::Mat desc2, std::vector<int>& res1, std::vector<int>& res2, float matchratio) {
 		if (matchratio == 0.0)
 			matchratio = mfMatchRatio;

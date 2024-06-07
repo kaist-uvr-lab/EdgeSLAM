@@ -537,7 +537,7 @@ namespace EdgeSLAM
 		const int &maxX, const int &minY, const int &maxY, const int &N, const int &level)
 	{
 		// Compute how many initial nodes   
-		const int nIni = round(static_cast<float>(maxX - minX) / (maxY - minY));
+		const int nIni = std::max(1,(int)round(static_cast<float>(maxX - minX) / (maxY - minY)));
 
 		const float hX = static_cast<float>(maxX - minX) / nIni;
 
@@ -846,8 +846,7 @@ namespace EdgeSLAM
 			computeOrientation(vImagePyramid[level], allKeypoints[level], umax);
 	}
 
-	static void computeDescriptors(const Mat& image, vector<KeyPoint>& keypoints, Mat& descriptors,
-		const vector<Point>& pattern)
+	void ORBextractor::computeDescriptors(const Mat& image, vector<KeyPoint>& keypoints, Mat& descriptors)
 	{
 		descriptors = Mat::zeros((int)keypoints.size(), 32, CV_8UC1);
 
@@ -901,7 +900,7 @@ namespace EdgeSLAM
 
 			// Compute the descriptors
 			Mat desc = descriptors.rowRange(offset, offset + nkeypointsLevel);
-			computeDescriptors(workingMat, keypoints, desc, pattern);
+			computeDescriptors(workingMat, keypoints, desc);
 
 			offset += nkeypointsLevel;
 
@@ -972,7 +971,7 @@ namespace EdgeSLAM
 
 			// Compute the descriptors
 			Mat desc = descriptors.rowRange(offset, offset + nkeypointsLevel);
-			computeDescriptors(workingMat, keypoints, desc, pattern);
+			computeDescriptors(workingMat, keypoints, desc);
 
 			offset += nkeypointsLevel;
 

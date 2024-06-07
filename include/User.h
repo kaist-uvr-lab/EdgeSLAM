@@ -79,7 +79,7 @@ namespace EdgeSLAM {
 		Camera* mpCamera;
 		CameraPose* mpCamPose;
 		CameraPose* mpDevicePose;
-		bool mbMapping, mbIMU, mbDeviceTracking, mbBaseLocalMap, mbCommuTest, mbVOSyncTest, mbSaveTrajectory, mbAsyncTest, mbPlaneGBA, mbResetAR;
+		bool mbMapping, mbPLPOpt, mbIMU, mbDeviceTracking, mbBaseLocalMap, mbCommuTest, mbVOSyncTest, mbSaveTrajectory, mbAsyncTest, mbPlaneGBA, mbResetAR;
 
 		Frame* prevFrame;
 		std::vector<cv::Mat> vecTrajectories;
@@ -87,7 +87,7 @@ namespace EdgeSLAM {
 		ConcurrentMap<int, cv::Mat> mapKeyPoints;
 		ConcurrentSet<MapPoint*> mSetMapPoints;
 		ConcurrentSet<KeyFrame*> mSetLocalKeyFrames;
-		ConcurrentMap<int, cv::Mat> ImageDatas, PoseDatas; // id = frame id, 압축된 이미지와 포즈 정보를 이용하기 위해서임.
+		ConcurrentMap<int, cv::Mat> ImageDatas, PoseDatas, DepthDatas; // id = frame id, 압축된 이미지와 포즈 정보를 이용하기 위해서임.
 		////frame id와 키프레임 id의 대응이 필요함.
 		//std::map<int, KeyFrame*> mapKeyFrames;
 		KeyFrame* mpRefKF;

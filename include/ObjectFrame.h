@@ -87,6 +87,7 @@ namespace EdgeSLAM {
 		ConcurrentVector<ObjectMapPoint*> mvpObjectPoints;
 		ConcurrentVector<MapPoint*> mvpMapPoints;
 		ConcurrentSet<MapPoint*> mspMapPoints;
+		std::vector<float> mvDepth;
 		std::vector<int> mvIDXs; //연결 된 키프레임에서 인덱스 정보를 알기 위해
 		std::map<int, int> mapIDXs; //인덱스 연결. 프레임 인덱스에서 박스 인덱스 얻기
 		KeyFrame* mpKF;

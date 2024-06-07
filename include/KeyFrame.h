@@ -22,13 +22,14 @@ namespace EdgeSLAM {
 	class Camera;
 	class CameraPose;
 	class FeatureTracker;
-	class KeyFrame : public BaseSLAM::AbstractFrame{
+	class KeyFrame{
 	public:
 		KeyFrame(Frame *F, Map* pMap);
 		virtual ~KeyFrame();
 	public:
 		bool is_in_image(float x, float y, float z = 1.0);
 		void reset_map_points();
+		cv::Mat UnprojectStereo(int i, const cv::Mat& Rwc, const cv::Mat& twcs);
 	public:
 		// Covisibility graph functions
 		void AddConnection(KeyFrame* pKF, const int &weight);
@@ -72,6 +73,7 @@ namespace EdgeSLAM {
 		int TrackedMapPoints(const int &minObs);
 		MapPoint* GetMapPoint(const size_t &idx);
 		std::vector<size_t> GetFeaturesInArea(const float &x, const float  &y, const float  &r) const;
+		void ScaleAdjustment();
 		float ComputeSceneMedianDepth(const int q);
 	public:
 		// Enable/Disable bad flag changes

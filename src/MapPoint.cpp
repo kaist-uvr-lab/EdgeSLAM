@@ -326,7 +326,7 @@ namespace EdgeSLAM {
 		{
 			KeyFrame* pKF = mit->first;
 			cv::Mat Owi = pKF->GetCameraCenter();
-			cv::Mat normali = mWorldPos - Owi;
+			cv::Mat normali = Pos - Owi;
 			normal = normal + normali / cv::norm(normali);
 			n++;
 		}

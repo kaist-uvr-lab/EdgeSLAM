@@ -24,6 +24,7 @@ namespace EdgeSLAM {
 		static int SearchBySim3(KeyFrame *pKF1, KeyFrame *pKF2, std::vector<MapPoint*> &vpMatches12, const float &s12, const cv::Mat &R12, const cv::Mat &t12, float thRadius = 7.5);
 		static int SearchKeyFrameByBoW(KeyFrame* pKF1, KeyFrame *pKF2, std::vector<MapPoint*> &vpMapPointMatches, float thMatchRatio, bool bCheckOri = true);
 		static int SearchFrameByBoW(KeyFrame* pKF, Frame *F, std::vector<MapPoint*> &vpMapPointMatches, float thMinDesc, float thMatchRatio, bool bCheckOri = true);
+		static int SearchFrameByProjection(const std::vector<std::pair<cv::Mat, cv::Mat>>& vecDatas, const std::vector<int>& vecOctaves , KeyFrame* curr, std::vector<std::pair<int,int>>& vecMatches, float thMaxDesc, float thMinDesc, float thProjection = 15, bool bCheckOri = true);
 		static int SearchFrameByProjection(Frame* prev, Frame* curr, float thMaxDesc, float thMinDesc, float thProjection = 15, bool bCheckOri = true);
 		static int SearchFrameByProjection(Frame *pF, KeyFrame *pKF, const std::set<MapPoint*> &sAlreadyFound, const float th, const int ORBdist, bool bCheckOri = true);
 		static int SearchKeyByProjection(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, float thRadius = 10.0);

@@ -163,6 +163,23 @@ namespace EdgeSLAM {
 
 		}
 	}
+	
+	cv::Mat KeyFrame::UnprojectStereo(int i, const cv::Mat& Rwc, const cv::Mat& twc)
+	{
+		const float z = mvDepth[i];
+		if (z > 0)
+		{
+			const float u = mvKeysUn[i].pt.x;
+			const float v = mvKeysUn[i].pt.y;
+			const float x = (u - cx) * z * invfx;
+			const float y = (v - cy) * z * invfy;
+			cv::Mat x3Dc = (cv::Mat_<float>(3, 1) << x, y, z);
+			return Rwc * x3Dc + twc;
+		}
+		else
+			return cv::Mat();
+	}
+
 	void KeyFrame::UpdateBestCovisibles()
 	{
 		std::unique_lock<std::mutex> lock(mMutexConnections);
@@ -524,6 +541,49 @@ namespace EdgeSLAM {
 		}
 
 		return vIndices;
+	}
+
+	bool zdcompare(const std::pair<float, float>& a, const std::pair<float, float>& b) {
+		if (a.first == b.first)
+			a.second > b.second;
+		return a.first > b.first;
+	}
+
+	void KeyFrame::ScaleAdjustment() {
+		std::vector<MapPoint*> vpMapPoints = mvpMapPoints.get();
+		cv::Mat Tcw_ = mpCamPose->GetPose();
+
+		std::vector<std::pair<float,float>> vDepths;
+		//vDepths.reserve(N);
+		cv::Mat Rcw2 = Tcw_.row(2).colRange(0, 3);
+		Rcw2 = Rcw2.t();
+		float zcw = Tcw_.at<float>(2, 3);
+
+		for (int i = 0; i < N; i++)
+		{
+			if (vpMapPoints[i] && mvDepth[i] > 0.0)
+			{
+				MapPoint* pMP = vpMapPoints[i];
+				cv::Mat x3Dw = pMP->GetWorldPos();
+				float z = Rcw2.dot(x3Dw) + zcw;
+				float d = mvDepth[i];
+				vDepths.push_back(std::make_pair(z,d));
+			}
+		}
+		sort(vDepths.begin(), vDepths.end(), zdcompare);
+		int idx = (vDepths.size() - 1) / 2;
+		float medianGeoDepth = vDepths[idx].first;
+		float medianSensorDepth = vDepths[idx].second;
+		float ratio = medianGeoDepth / medianSensorDepth;
+
+		std::cout << "scale = " << medianGeoDepth << " " << medianSensorDepth << " " << ratio << std::endl;
+
+		for (int i = 0; i < N; i++)
+		{
+			float d = mvDepth[i];
+			if (d > 0.0)
+				mvDepth[i] = d * ratio;
+		}
 	}
 	float KeyFrame::ComputeSceneMedianDepth(const int q)
 	{

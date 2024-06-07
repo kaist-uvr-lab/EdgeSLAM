@@ -18,7 +18,7 @@ namespace EdgeSLAM {
 		mnQuality((int)params.at<float>(11)), mnSkip((int)params.at<float>(12)), mnContentKFs((int)params.at<float>(13)),
 		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnLastKeyFrameID(-1), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1), mbMotionModel(false), mnVisID(0),
 		mnDebugTrack(0), mnDebugSeg(0), mnDebugAR(0), mnDebugLabel(0), mnDebugPlane(0), mnLastSendedTime(0), ScaleFactor(1.0),
-		mbMapping(vbFlags[0]), mbDeviceTracking(vbFlags[1]), mbIMU(vbFlags[2]), mbResetAR(vbFlags[3]),
+		mbMapping(vbFlags[0]), mbDeviceTracking(vbFlags[1]), mbIMU(vbFlags[2]), mbResetAR(vbFlags[3]), mbPLPOpt(vbFlags[9]),
 		mbPlaneGBA(vbFlags[4]), mbBaseLocalMap(vbFlags[5]), mbCommuTest(vbFlags[6]), mbVOSyncTest(vbFlags[7]),
 		mbSaveTrajectory(false), mbAsyncTest(false), mbNewKF(false)
 	{
@@ -138,6 +138,7 @@ namespace EdgeSLAM {
 		mapKeyPoints.Release();
 		KeyFrames.Release();
 		ImageDatas.Release();
+		DepthDatas.Release();
 		QueueNotiMsg.Release();
 		PoseDatas.Release();
 		auto tempTrackingResults = mapObjectTrackingResult.Get();

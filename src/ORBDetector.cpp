@@ -14,6 +14,9 @@ namespace EdgeSLAM {
 	void ORBDetector::Compute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors) {
 		(*detector).Compute(image, mask, keypoints, descriptors);
 	}
+	void ORBDetector::computeDescriptor(const cv::Mat& image, std::vector<cv::KeyPoint>& keypoints, cv::Mat& descriptors) {
+		(*detector).computeDescriptors(image, keypoints, descriptors);
+	}
 
 	void ORBDetector::init_sigma_level() {
 		mnScaleLevels = detector->GetLevels();

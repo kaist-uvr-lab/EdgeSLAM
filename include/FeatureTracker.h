@@ -18,6 +18,7 @@ namespace EdgeSLAM {
 		/*template<typename T>
 		static T detector;*/
 		virtual void detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors);
+		virtual void computeDescriptor(const cv::Mat& image, std::vector<cv::KeyPoint>& keypoints, cv::Mat& descriptors);
 		virtual int match(cv::Mat desc1, cv::Mat desc2, std::vector<int>& res1, std::vector<int>& res2, float matchratio = 0.0);
 		virtual float DescriptorDistance(cv::Mat a, cv::Mat b);
 		virtual void track();

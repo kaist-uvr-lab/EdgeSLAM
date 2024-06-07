@@ -1,5 +1,6 @@
 #include <MotionModel.h>
 #include <CameraPose.h>
+
 namespace EdgeSLAM {
 	MotionModel::MotionModel():deltaT(cv::Mat::eye(4, 4, CV_32FC1)), covariance(cv::Mat::eye(6, 6, CV_32FC1))
 	{

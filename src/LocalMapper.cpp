@@ -1,5 +1,6 @@
 #include <LocalMapper.h>
 #include <SLAM.h>
+#include <Camera.h>
 #include <LoopCloser.h>
 #include <KeyFrame.h>
 #include <Frame.h>
@@ -32,6 +33,8 @@ namespace EdgeSLAM {
 		pMapper->ProcessNewKeyFrame(map, targetKF);
 		pMapper->MapPointCulling(map, targetKF);
 		pMapper->CreateNewMapPoints(map, targetKF, ts);
+		pMapper->CreateNewMapPointsWithDepth(map, targetKF, ts);
+
 		if (map->mnNumMappingFrames == 1)
 			pMapper->SearchInNeighbors(map, targetKF);
 
@@ -43,52 +46,35 @@ namespace EdgeSLAM {
 		system->mpLoopCloser->DetectLoop(system, map, targetKF);
 		map->mnNumMappingFrames--;
 	}
-
-	void LocalMapper::ProcessMapping(ThreadPool::ThreadPool* pool, SLAM* system, Map* map, KeyFrame* targetKF) {
+	/*void LocalMapper::SemanticProcessMapping(SLAM* system, Map* map, KeyFrame* targetKF) {
+		auto pMapper = system->mpLocalMapper;
+		pMapper->SearchInNeighbors(map, targetKF);
+	}*/
+	void LocalMapper::ProcessMapping(ThreadPool::ThreadPool* pool, SLAM* system, Map* map, KeyFrame* targetKF, bool bBA) {
 
 		std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
 		long long ts = start.time_since_epoch().count();
-		
-		/*auto now_ms = std::chrono::time_point_cast<std::chrono::milliseconds>(start);
-		auto epoch = now_ms.time_since_epoch();
-		auto value = std::chrono::duration_cast<std::chrono::milliseconds>(epoch);
-		long duration = value.count();*/
 		
 		map->mnNumMappingFrames++;
 		auto pMapper = system->mpLocalMapper;
 		pMapper->ProcessNewKeyFrame(map, targetKF);
 		pMapper->MapPointCulling(map, targetKF);
 		pMapper->CreateNewMapPoints(map, targetKF, ts);
+		pMapper->CreateNewMapPointsWithDepth(map, targetKF, ts);
 		if(map->mnNumMappingFrames == 1)
 			pMapper->SearchInNeighbors(map, targetKF);
 		
-		//pool->EnqueueJob(PlaneProcessor::EstimateLocalMapPlanes, system, map, targetKF);
 		map->mbAbortBA = false;
 		if (map->mnNumMappingFrames == 1 && !map->stopRequested())
 		{
-			if (map->GetNumKeyFrames() > 2) {
-				//std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
+			if (map->GetNumKeyFrames() > 2 && bBA) {
 				Optimizer::LocalBundleAdjustment(targetKF, &map->mbAbortBA, map, ts);
-				/*std::chrono::high_resolution_clock::time_point end = std::chrono::high_resolution_clock::now();
-				auto du_test1 = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-				float t_test1 = du_test1 / 1000.0;
-				std::cout << "BA = " << t_test1 << std::endl;*/
 			}
 			pMapper->KeyFrameCulling(map, targetKF);
 		}
 	
-		/*if(targetKF->mbSendLocalMap)
-			pool->EnqueueJob(LocalMapper::SendLocalMap, system, targetKF, ts);*/
 		pool->EnqueueJob(LoopCloser::ProcessLoopClosing, system, map, targetKF);
-		//pool->EnqueueJob(SendKeyFrameInformation, system, "SLAMServer", map, targetKF);
 		map->mnNumMappingFrames--;
-
-		std::chrono::high_resolution_clock::time_point end = std::chrono::high_resolution_clock::now();
-		auto du_test1 = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-		float t_test1 = du_test1 / 1000.0;
-		int N = system->GetConnectedDevice();
-		//if(N > 0)
-			//system->ProcessingTime.Get("mapping")[N]->add(t_test1);
 	}
 	
 	void LocalMapper::SendLocalMap(SLAM* system, KeyFrame* targetKF, long long ts) {
@@ -247,15 +233,12 @@ namespace EdgeSLAM {
 						pMP->UpdateNormalAndDepth();
 						pMP->ComputeDistinctiveDescriptors();
 					}
-					else 
-					{
-						// this can only happen for new stereo points inserted by the Tracking
-						map->mlpNewMPs.push_back(pMP);
-					}
 				}
 			}
 		}
-
+		/*if (targetKF->mpCamera->mSensor == Sensor::RGBD) {
+			targetKF->ScaleAdjustment();
+		}*/
 		// Update links in the Covisibility Graph
 		targetKF->UpdateConnections();
 
@@ -278,7 +261,7 @@ namespace EdgeSLAM {
 			{
 				lit = map->mlpNewMPs.erase(lit);
 			}
-			else if (pMP->GetFoundRatio()<0.25f)
+			else if (((int)nCurrentKFid - (int)pMP->mnFirstKFid) >= 2 && pMP->GetFoundRatio() < 0.25f)
 			{
 				pMP->SetBadFlag();
 				lit = map->mlpNewMPs.erase(lit);
@@ -294,11 +277,55 @@ namespace EdgeSLAM {
 				lit++;
 		}
 	}
+	void LocalMapper::CreateNewMapPointsWithDepth(Map* map, KeyFrame* targetKF, long long ts)
+	{
+		if (targetKF->mpCamera->mCamSensor != BaseSLAM::CameraSensor::RGBD)
+			return;
+		cv::Mat Rwc = targetKF->GetRotation().t();
+		cv::Mat twc = targetKF->GetCameraCenter();
 
+		std::vector<std::pair<float, int> > vDepthIdx;
+		vDepthIdx.reserve(targetKF->N);
+
+		int nnew = 0;
+		int thnew = 100;
+		auto mvpMPs = targetKF->mvpMapPoints.get();
+		for (int i = 0; i < targetKF->N; i++) {
+			auto pMPi = mvpMPs[i];
+			if (pMPi && !pMPi->isBad())
+				continue;
+			if (targetKF->mvDepth[i] < 0.0)
+				continue;
+			vDepthIdx.push_back(std::make_pair(targetKF->mvDepth[i], i));
+		}
+		if (!vDepthIdx.empty())
+		{
+			sort(vDepthIdx.begin(), vDepthIdx.end());
+
+			for (size_t j = 0; j < vDepthIdx.size(); j++)
+			{
+				int i = vDepthIdx[j].second;
+				cv::Mat x3D = targetKF->UnprojectStereo(i, Rwc, twc);
+				MapPoint* pNewMP = new MapPoint(x3D, targetKF, map, ts);
+				pNewMP->AddObservation(targetKF, i);
+				targetKF->AddMapPoint(pNewMP, i);
+				pNewMP->ComputeDistinctiveDescriptors();
+				pNewMP->UpdateNormalAndDepth();
+				map->AddMapPoint(pNewMP);
+				map->mlpNewMPs.push_back(pNewMP);
+				nnew++;
+				if (vDepthIdx[j].first > targetKF->mThDepth && nnew > thnew)
+					break;
+			}
+		}
+	}
 	void LocalMapper::CreateNewMapPoints(Map* map, KeyFrame* targetKF, long long ts)
 	{
 		
+		//bool mbMonocular = true;
+		bool mbMonocular = targetKF->mpCamera->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR;
 		// Retrieve neighbor keyframes in covisibility graph
+		
 		int nn = 20;
 		const std::vector<KeyFrame*> vpNeighKFs = targetKF->GetBestCovisibilityKeyFrames(nn);
 		//0.6, false
@@ -323,9 +350,6 @@ namespace EdgeSLAM {
 
 		int nnew = 0;
 
-		cv::Mat R1 = targetKF->GetRotation();
-		cv::Mat t1 = targetKF->GetTranslation();
-
 		// Search matches with epipolar restriction and triangulate
 		for (size_t i = 0; i<vpNeighKFs.size(); i++)
 		{
@@ -339,16 +363,23 @@ namespace EdgeSLAM {
 			cv::Mat vBaseline = Ow2 - Ow1;
 			const float baseline = cv::norm(vBaseline);
 
-			const float medianDepthKF2 = pKF2->ComputeSceneMedianDepth(2);
-			const float ratioBaselineDepth = baseline / medianDepthKF2;
+			if (!mbMonocular) {
+				if (baseline < pKF2->mb){
+					continue;
+				}
+			}
+			else {
+				const float medianDepthKF2 = pKF2->ComputeSceneMedianDepth(2);
+				const float ratioBaselineDepth = baseline / medianDepthKF2;
 
-			if (ratioBaselineDepth<0.01)
-				continue;
+				if (ratioBaselineDepth < 0.01)
+					continue;
+			}
 
 			// Compute Fundamental Matrix
 			cv::Mat R2 = pKF2->GetRotation();
 			cv::Mat t2 = pKF2->GetTranslation();
-			cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, targetKF->K, pKF2->K);
+			cv::Mat F12 = CommonUtils::Geometry::ComputeF12(Rcw1, tcw1, R2, t2, targetKF->K, pKF2->K);
 
 			// Search matches that fullfil epipolar constraint
 			std::vector<std::pair<size_t, size_t> > vMatchedIndices;
@@ -371,6 +402,7 @@ namespace EdgeSLAM {
 
 			// Triangulate each match
 			const int nmatches = vMatchedIndices.size();
+			
 			for (int ikp = 0; ikp<nmatches; ikp++)
 
 			{
@@ -379,6 +411,8 @@ namespace EdgeSLAM {
 
 				const cv::KeyPoint &kp1 = targetKF->mvKeysUn[idx1];
 				const cv::KeyPoint &kp2 = pKF2->mvKeysUn[idx2];
+				bool bStereo1 = targetKF->mvuRight[idx1] >= 0;
+				bool bStereo2 = pKF2->mvuRight[idx2] >= 0;
 
 				// Check parallax between rays
 				cv::Mat xn1 = (cv::Mat_<float>(3, 1) << (kp1.pt.x - cx1)*invfx1, (kp1.pt.y - cy1)*invfy1, 1.0);
@@ -387,15 +421,26 @@ namespace EdgeSLAM {
 				cv::Mat ray1 = Rwc1*xn1;
 				cv::Mat ray2 = Rwc2*xn2;
 				const float cosParallaxRays = ray1.dot(ray2) / (cv::norm(ray1)*cv::norm(ray2));
+				
+				float cosParallaxStereo = cosParallaxRays + 1;
+				float cosParallaxStereo1 = cosParallaxStereo;
+				float cosParallaxStereo2 = cosParallaxStereo;
+
+				if (bStereo1)
+					cosParallaxStereo1 = cos(2 * atan2(targetKF->mb / 2, targetKF->mvDepth[idx1]));
+				if (bStereo2)
+					cosParallaxStereo2 = cos(2 * atan2(pKF2->mb / 2, pKF2->mvDepth[idx2]));
+				cosParallaxStereo = std::min(cosParallaxStereo1, cosParallaxStereo2);
 
 				cv::Mat x3D;
-				if (cosParallaxRays>0 && cosParallaxRays<0.9998)
+				//if(cosParallaxRays > 0 && cosParallaxRays < 0.9998)
+				if (cosParallaxRays < cosParallaxStereo && cosParallaxRays>0 && (bStereo1 || bStereo2 || cosParallaxRays < 0.9998))
 				{
 					// Linear Triangulation Method
 					cv::Mat A(4, 4, CV_32F);
-					A.row(0) = -(xn1.at<float>(0)*Tcw1.row(2) - Tcw1.row(0));
+					A.row(0) = (xn1.at<float>(0)*Tcw1.row(2) - Tcw1.row(0));
 					A.row(1) = xn1.at<float>(1)*Tcw1.row(2) - Tcw1.row(1);
-					A.row(2) = -(xn2.at<float>(0)*Tcw2.row(2) - Tcw2.row(0));
+					A.row(2) = (xn2.at<float>(0)*Tcw2.row(2) - Tcw2.row(0));
 					A.row(3) = xn2.at<float>(1)*Tcw2.row(2) - Tcw2.row(1);
 
 					cv::Mat w, u, vt;
@@ -409,6 +454,14 @@ namespace EdgeSLAM {
 					// Euclidean coordinates
 					x3D = x3D.rowRange(0, 3) / x3D.at<float>(3);
 
+				}
+				else if (bStereo1 && cosParallaxStereo1 < cosParallaxStereo2)
+				{
+					x3D = targetKF->UnprojectStereo(idx1, Rwc1, Ow1);
+				}
+				else if (bStereo2 && cosParallaxStereo2 < cosParallaxStereo1)
+				{
+					x3D = pKF2->UnprojectStereo(idx2, Rwc2, Ow2);
 				}
 				else
 					continue; //No stereo and very low parallax
@@ -444,7 +497,7 @@ namespace EdgeSLAM {
 				const float invz2 = 1.0 / z2;
 				float u2 = fx2*x2*invz2 + cx2;
 				float v2 = fy2*y2*invz2 + cy2;
-				float errX2 = u2 - kp2.pt.x;
+			 	float errX2 = u2 - kp2.pt.x;
 				float errY2 = v2 - kp2.pt.y;
 				if ((errX2*errX2 + errY2*errY2)>5.991*sigmaSquare2)
 					continue;
@@ -466,6 +519,13 @@ namespace EdgeSLAM {
 				continue;*/
 				if (ratioDist*ratioFactor<ratioOctave || ratioDist>ratioOctave*ratioFactor)
 					continue;
+				
+				//depth test
+				/*float d1 = targetKF->mvDepth[idx1];
+				float d2 = pKF2->mvDepth[idx2];
+				if(d1 >= 0.0)
+				std::cout << "depth test = " <<d1<<" "<<z1<<" == " << abs(d1 - z1) << ", " << abs(d2 - z2) << std::endl;*/
+				//depth test
 
 				// Triangulation is succesfull
 				MapPoint* pMP = new MapPoint(x3D, targetKF, map, ts);
@@ -486,6 +546,7 @@ namespace EdgeSLAM {
 				nnew++;
 			}
 		}
+		//std::cout << "Depth stereo test = " << n1 << " " << n2 <<" "<<nnew << std::endl;
 		//std::cout << "OXR = New MPs = " << nnew << std::endl;
 	}
 
@@ -495,12 +556,16 @@ namespace EdgeSLAM {
 		// Retrieve neighbor keyframes
 		int nn = 20;
 		const std::vector<KeyFrame*> vpNeighKFs = targetKF->GetBestCovisibilityKeyFrames(nn);
+		std::set<KeyFrame*> spTargetKFs;
 		std::vector<KeyFrame*> vpTargetKFs;
 		for (std::vector<KeyFrame*>::const_iterator vit = vpNeighKFs.begin(), vend = vpNeighKFs.end(); vit != vend; vit++)
 		{
 			KeyFrame* pKFi = *vit;
-			if (pKFi->isBad() || pKFi->mnFuseTargetForKF == targetKF->mnId)
+			/*if (pKFi->isBad() || pKFi->mnFuseTargetForKF == targetKF->mnId)
+				continue;*/
+			if (pKFi->isBad() || spTargetKFs.count(pKFi))
 				continue;
+			spTargetKFs.insert(pKFi);
 			vpTargetKFs.push_back(pKFi);
 			pKFi->mnFuseTargetForKF = targetKF->mnId;
 
@@ -509,19 +574,35 @@ namespace EdgeSLAM {
 			for (std::vector<KeyFrame*>::const_iterator vit2 = vpSecondNeighKFs.begin(), vend2 = vpSecondNeighKFs.end(); vit2 != vend2; vit2++)
 			{
 				KeyFrame* pKFi2 = *vit2;
-				if (pKFi2->isBad() || pKFi2->mnFuseTargetForKF == targetKF->mnId || pKFi2->mnId == targetKF->mnId)
+				/*if (pKFi2->isBad() || pKFi2->mnFuseTargetForKF == targetKF->mnId || pKFi2->mnId == targetKF->mnId)
+					continue;*/
+				if (pKFi2->isBad() || spTargetKFs.count(pKFi2) || pKFi2->mnId == targetKF->mnId)
 					continue;
 				pKFi2->mnFuseTargetForKF = targetKF->mnId;
+				spTargetKFs.insert(pKFi);
 				vpTargetKFs.push_back(pKFi2);
 			}
 		}
-
+		int Na = 0;
+		int Nb = 0;
 		// Search matches by projection from current KF in target KFs
 		std::vector<MapPoint*> vpMapPointMatches = targetKF->GetMapPointMatches();
+		std::set<MapPoint*> spNewDepthMPs;
+		for (int i = 0, iend = vpMapPointMatches.size(); i < iend; i++)
+		{
+			MapPoint* pMP = vpMapPointMatches[i];
+			if (!pMP || pMP->isBad())
+				continue;
+			if (pMP->Observations() == 1 && pMP->mnFirstKFid == targetKF->mnId)
+			{
+				spNewDepthMPs.insert(pMP);
+			}
+		}
+
 		for (std::vector<KeyFrame*>::iterator vit = vpTargetKFs.begin(), vend = vpTargetKFs.end(); vit != vend; vit++)
 		{
 			KeyFrame* pKFi = *vit;
-			SearchPoints::Fuse(pKFi, vpMapPointMatches);
+			Na+=SearchPoints::Fuse(pKFi, vpMapPointMatches);
 		}
 
 		// Search matches by projection from target KFs in current KF
@@ -561,7 +642,20 @@ namespace EdgeSLAM {
 				}
 			}
 		}
-
+		int ntest = 0;
+		int ntest2 = 0;
+		for (auto iter = spNewDepthMPs.begin(), iend = spNewDepthMPs.end(); iter != iend; iter++) {
+			auto pMPi = *iter;
+			if (!pMPi || pMPi->isBad())
+				continue;
+			if (pMPi->Observations() == 1){
+				pMPi->SetBadFlag();
+				ntest++;
+			}
+			if (pMPi->Observations() > 1)
+				ntest2++;
+		}
+		//std::cout << "new depth mp test err = " <<targetKF->mnId<<" = " << Na << " , " << nFused << "==" << ntest << " " << ntest2 << " " << spNewDepthMPs.size() << std::endl;
 		// Update connections in covisibility graph
 		targetKF->UpdateConnections();
 	}

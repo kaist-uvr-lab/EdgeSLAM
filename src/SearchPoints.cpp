@@ -8,24 +8,24 @@
 namespace EdgeSLAM {
 	const int SearchPoints::HISTO_LENGTH = 30;
 
-	int SearchPoints::SearchKeyFrameByBoW(KeyFrame* pKF1, KeyFrame *pKF2, std::vector<MapPoint*> &vpMatches12, float thMatchRatio, bool bCheckOri)
+	int SearchPoints::SearchKeyFrameByBoW(KeyFrame* pKF1, KeyFrame* pKF2, std::vector<MapPoint*>& vpMatches12, float thMatchRatio, bool bCheckOri)
 	{
-		
-		const std::vector<cv::KeyPoint> &vKeysUn1 = pKF1->mvKeysUn;
-		const DBoW3::FeatureVector &vFeatVec1 = pKF1->mFeatVec;
+
+		const std::vector<cv::KeyPoint>& vKeysUn1 = pKF1->mvKeysUn;
+		const DBoW3::FeatureVector& vFeatVec1 = pKF1->mFeatVec;
 		const std::vector<MapPoint*> vpMapPoints1 = pKF1->GetMapPointMatches();
-		const cv::Mat &Descriptors1 = pKF1->mDescriptors;
+		const cv::Mat& Descriptors1 = pKF1->mDescriptors;
 
-		const std::vector<cv::KeyPoint> &vKeysUn2 = pKF2->mvKeysUn;
-		const DBoW3::FeatureVector &vFeatVec2 = pKF2->mFeatVec;
+		const std::vector<cv::KeyPoint>& vKeysUn2 = pKF2->mvKeysUn;
+		const DBoW3::FeatureVector& vFeatVec2 = pKF2->mFeatVec;
 		const std::vector<MapPoint*> vpMapPoints2 = pKF2->GetMapPointMatches();
-		const cv::Mat &Descriptors2 = pKF2->mDescriptors;
+		const cv::Mat& Descriptors2 = pKF2->mDescriptors;
 
-		vpMatches12 =std::vector<MapPoint*>(vpMapPoints1.size(), static_cast<MapPoint*>(NULL));
+		vpMatches12 = std::vector<MapPoint*>(vpMapPoints1.size(), static_cast<MapPoint*>(NULL));
 		std::vector<bool> vbMatched2(vpMapPoints2.size(), false);
 
 		std::vector<int> rotHist[HISTO_LENGTH];
-		
+
 		const float factor = 1.0f / HISTO_LENGTH;
 
 		int nmatches = 0;
@@ -39,7 +39,7 @@ namespace EdgeSLAM {
 		{
 			if (f1it->first == f2it->first)
 			{
-				for (size_t i1 = 0, iend1 = f1it->second.size(); i1<iend1; i1++)
+				for (size_t i1 = 0, iend1 = f1it->second.size(); i1 < iend1; i1++)
 				{
 					const size_t idx1 = f1it->second[i1];
 
@@ -49,13 +49,13 @@ namespace EdgeSLAM {
 					if (pMP1->isBad())
 						continue;
 
-					const cv::Mat &d1 = Descriptors1.row(idx1);
+					const cv::Mat& d1 = Descriptors1.row(idx1);
 
 					int bestDist1 = 256;
 					int bestIdx2 = -1;
 					int bestDist2 = 256;
 
-					for (size_t i2 = 0, iend2 = f2it->second.size(); i2<iend2; i2++)
+					for (size_t i2 = 0, iend2 = f2it->second.size(); i2 < iend2; i2++)
 					{
 						const size_t idx2 = f2it->second[i2];
 
@@ -67,25 +67,25 @@ namespace EdgeSLAM {
 						if (pMP2->isBad())
 							continue;
 
-						const cv::Mat &d2 = Descriptors2.row(idx2);
+						const cv::Mat& d2 = Descriptors2.row(idx2);
 
 						int dist = Matcher->DescriptorDistance(d1, d2);
 
-						if (dist<bestDist1)
+						if (dist < bestDist1)
 						{
 							bestDist2 = bestDist1;
 							bestDist1 = dist;
 							bestIdx2 = idx2;
 						}
-						else if (dist<bestDist2)
+						else if (dist < bestDist2)
 						{
 							bestDist2 = dist;
 						}
 					}
 
-					if (bestDist1<Matcher->min_descriptor_distance)
+					if (bestDist1 < Matcher->min_descriptor_distance)
 					{
-						if (static_cast<float>(bestDist1)<thMatchRatio*static_cast<float>(bestDist2))
+						if (static_cast<float>(bestDist1) < thMatchRatio * static_cast<float>(bestDist2))
 						{
 							vpMatches12[idx1] = vpMapPoints2[bestIdx2];
 							vbMatched2[bestIdx2] = true;
@@ -93,12 +93,12 @@ namespace EdgeSLAM {
 							if (bCheckOri)
 							{
 								float rot = vKeysUn1[idx1].angle - vKeysUn2[bestIdx2].angle;
-								if (rot<0.0)
+								if (rot < 0.0)
 									rot += 360.0f;
-								int bin = round(rot*factor);
+								int bin = round(rot * factor);
 								if (bin == HISTO_LENGTH)
 									bin = 0;
-								assert(bin >= 0 && bin<HISTO_LENGTH);
+								assert(bin >= 0 && bin < HISTO_LENGTH);
 								rotHist[bin].push_back(idx1);
 							}
 							nmatches++;
@@ -127,11 +127,11 @@ namespace EdgeSLAM {
 
 			ComputeThreeMaxima(rotHist, HISTO_LENGTH, ind1, ind2, ind3);
 
-			for (int i = 0; i<HISTO_LENGTH; i++)
+			for (int i = 0; i < HISTO_LENGTH; i++)
 			{
 				if (i == ind1 || i == ind2 || i == ind3)
 					continue;
-				for (size_t j = 0, jend = rotHist[i].size(); j<jend; j++)
+				for (size_t j = 0, jend = rotHist[i].size(); j < jend; j++)
 				{
 					vpMatches12[rotHist[i][j]] = static_cast<MapPoint*>(NULL);
 					nmatches--;
@@ -142,12 +142,12 @@ namespace EdgeSLAM {
 			std::vector<int>().swap(rotHist[i]);*/
 		return nmatches;
 	}
-	int SearchPoints::SearchFrameByBoW(KeyFrame* pKF, Frame *F, std::vector<MapPoint*> &vpMapPointMatches, float thMinDesc, float thMatchRatio, bool bCheckOri) {
-		
+	int SearchPoints::SearchFrameByBoW(KeyFrame* pKF, Frame* F, std::vector<MapPoint*>& vpMapPointMatches, float thMinDesc, float thMatchRatio, bool bCheckOri) {
+
 		const auto vpMapPointsKF = pKF->GetMapPointMatches();
-		
+
 		vpMapPointMatches = std::vector<MapPoint*>(F->N, static_cast<MapPoint*>(nullptr));
-		const DBoW3::FeatureVector &vFeatVecKF = pKF->mFeatVec;
+		const DBoW3::FeatureVector& vFeatVecKF = pKF->mFeatVec;
 		int nmatches = 0;
 
 		std::vector<int> rotHist[HISTO_LENGTH];
@@ -168,7 +168,7 @@ namespace EdgeSLAM {
 				const std::vector<unsigned int> vIndicesKF = KFit->second;
 				const std::vector<unsigned int> vIndicesF = Fit->second;
 
-				for (size_t iKF = 0; iKF<vIndicesKF.size(); iKF++)
+				for (size_t iKF = 0; iKF < vIndicesKF.size(); iKF++)
 				{
 					const unsigned int realIdxKF = vIndicesKF[iKF];
 
@@ -177,52 +177,52 @@ namespace EdgeSLAM {
 					if (!pMP || pMP->isBad())
 						continue;
 
-					const cv::Mat &dKF = pKF->mDescriptors.row(realIdxKF);
+					const cv::Mat& dKF = pKF->mDescriptors.row(realIdxKF);
 
 					int bestDist1 = 256;
 					int bestIdxF = -1;
 					int bestDist2 = 256;
 
-					for (size_t iF = 0; iF<vIndicesF.size(); iF++)
+					for (size_t iF = 0; iF < vIndicesF.size(); iF++)
 					{
 						const unsigned int realIdxF = vIndicesF[iF];
 
 						if (vpMapPointMatches[realIdxF])
 							continue;
 
-						const cv::Mat &dF = F->mDescriptors.row(realIdxF);
+						const cv::Mat& dF = F->mDescriptors.row(realIdxF);
 
 						const int dist = (int)Matcher->DescriptorDistance(dKF, dF);
 
-						if (dist<bestDist1)
+						if (dist < bestDist1)
 						{
 							bestDist2 = bestDist1;
 							bestDist1 = dist;
 							bestIdxF = realIdxF;
 						}
-						else if (dist<bestDist2)
+						else if (dist < bestDist2)
 						{
 							bestDist2 = dist;
 						}
 					}
-					
+
 					if (bestDist1 <= thMinDesc)
 					{
-						if (static_cast<float>(bestDist1)<thMatchRatio*static_cast<float>(bestDist2))
+						if (static_cast<float>(bestDist1) < thMatchRatio * static_cast<float>(bestDist2))
 						{
 							vpMapPointMatches[bestIdxF] = pMP;
 
-							const cv::KeyPoint &kp = pKF->mvKeysUn[realIdxKF];
+							const cv::KeyPoint& kp = pKF->mvKeysUn[realIdxKF];
 
 							if (bCheckOri)
 							{
 								float rot = kp.angle - F->mvKeys[bestIdxF].angle;
-								if (rot<0.0)
+								if (rot < 0.0)
 									rot += 360.0f;
-								int bin = round(rot*factor);
+								int bin = round(rot * factor);
 								if (bin == HISTO_LENGTH)
 									bin = 0;
-								assert(bin >= 0 && bin<HISTO_LENGTH);
+								assert(bin >= 0 && bin < HISTO_LENGTH);
 								rotHist[bin].push_back(bestIdxF);
 							}
 							nmatches++;
@@ -251,11 +251,11 @@ namespace EdgeSLAM {
 
 			ComputeThreeMaxima(rotHist, HISTO_LENGTH, ind1, ind2, ind3);
 
-			for (int i = 0; i<HISTO_LENGTH; i++)
+			for (int i = 0; i < HISTO_LENGTH; i++)
 			{
 				if (i == ind1 || i == ind2 || i == ind3)
 					continue;
-				for (size_t j = 0, jend = rotHist[i].size(); j<jend; j++)
+				for (size_t j = 0, jend = rotHist[i].size(); j < jend; j++)
 				{
 					vpMapPointMatches[rotHist[i][j]] = static_cast<MapPoint*>(nullptr);
 					nmatches--;
@@ -267,6 +267,81 @@ namespace EdgeSLAM {
 		return nmatches;
 	}
 
+	int SearchPoints::SearchFrameByProjection(const std::vector<std::pair<cv::Mat, cv::Mat>>& vecDatas, const std::vector<int>& vecOctaves, KeyFrame* curr, std::vector<std::pair<int, int>>& vecMatches, float thMaxDesc, float thMinDesc, float thProjection, bool bCheckOri)
+	{
+		int nmatches = 0;
+
+		// Rotation Histogram (to check rotation consistency)
+		std::vector<int> rotHist[HISTO_LENGTH];
+		float factor = 1.0f / HISTO_LENGTH;
+		cv::Mat Tcw = curr->GetPose();
+		cv::Mat Rcw = Tcw.rowRange(0, 3).colRange(0, 3);
+		cv::Mat tcw = Tcw.rowRange(0, 3).col(3);
+		cv::Mat twc = -Rcw.t() * tcw;
+		
+		std::set<int> setAlreadyFounds;
+
+		for (int i = 0, N = vecDatas.size(); i < N; i++)
+		{
+			// Project
+			cv::Mat x3Dw = vecDatas[i].first;
+			cv::Mat x3Dc = Rcw * x3Dw + tcw;
+
+			float xc = x3Dc.at<float>(0);
+			float yc = x3Dc.at<float>(1);
+			float invzc = 1.0 / x3Dc.at<float>(2);
+
+			if (invzc < 0)
+				continue;
+
+			float u = curr->fx * xc * invzc + curr->cx;
+			float v = curr->fy * yc * invzc + curr->cy;
+
+			if (u<curr->mnMinX || u>curr->mnMaxX)
+				continue;
+			if (v<curr->mnMinY || v>curr->mnMaxY)
+				continue;
+
+			int nLastOctave = vecOctaves[i];
+
+			// Search in a window. Size depends on scale
+			float radius = thProjection * curr->mvScaleFactors[nLastOctave];
+
+			std::vector<size_t> vIndices2;
+			vIndices2 = curr->GetFeaturesInArea(u, v, radius);
+			if (vIndices2.empty())
+				continue;
+
+			cv::Mat dMP = vecDatas[i].second;
+
+			int bestDist = 256;
+			int bestIdx2 = -1;
+
+			for (std::vector<size_t>::const_iterator vit = vIndices2.begin(), vend = vIndices2.end(); vit != vend; vit++)
+			{
+				size_t i2 = *vit;
+				if (setAlreadyFounds.count(i2))
+					continue;
+				cv::Mat& d = curr->mDescriptors.row(i2);
+
+				int dist = (int)Matcher->DescriptorDistance(dMP, d);
+
+				if (dist < bestDist)
+				{
+					bestDist = dist;
+					bestIdx2 = i2;
+				}
+			}
+
+			if (bestDist <= thMaxDesc)
+			{
+				setAlreadyFounds.insert(bestIdx2);
+				nmatches++;
+				vecMatches.push_back(std::make_pair(i, bestIdx2));
+			}
+		}
+		return nmatches;
+	}
 	int SearchPoints::SearchFrameByProjection(Frame* prev, Frame* curr, float thMaxDesc, float thMinDesc, float thProjection, bool bCheckOri) {
 
 		int nmatches = 0;
@@ -1090,7 +1165,7 @@ namespace EdgeSLAM {
 		}
 
 		vMatchedPairs.clear();
-		//vMatchedPairs.reserve(nmatches);
+		vMatchedPairs.reserve(nmatches);
 
 		for (size_t i = 0, iend = vMatches12.size(); i<iend; i++)
 		{
@@ -1114,14 +1189,11 @@ namespace EdgeSLAM {
 		const float &cy = pKF->cy;
 
 		cv::Mat Ow = pKF->GetCameraCenter();
-
+		//int nCandidate = 0;
 		int nFused = 0;
-
-
 		for (int i = 0, iend= vpMapPoints.size(); i<iend; i++)
 		{
 			MapPoint* pMP = vpMapPoints[i];
-
 			if (!pMP || pMP->isBad() || pMP->IsInKeyFrame(pKF))
 				continue;
 
@@ -1169,7 +1241,7 @@ namespace EdgeSLAM {
 
 			if (vIndices.empty())
 				continue;
-
+			//nCandidate += vIndices.size();
 			// Match to the most similar keypoint in the radius
 
 			const cv::Mat dMP = pMP->GetDescriptor();
@@ -1231,7 +1303,7 @@ namespace EdgeSLAM {
 				nFused++;
 			}
 		}
-
+		//std::cout << "candidate = " << pKF->mnId<<" = "<<nCandidate << " " << nFused << std::endl;
 		return nFused;
 	}
 

@@ -235,11 +235,11 @@ namespace EdgeSLAM {
 		}
 	}
 
-	MapState Initializer::Initialize(Sensor sensor, Frame* pCur, Map* pMap) {
-		if (sensor == Sensor::MONOCULAR) {
+	MapState Initializer::Initialize(BaseSLAM::CameraSensor sensor, Frame* pCur, Map* pMap) {
+		if (sensor == BaseSLAM::CameraSensor::MONOCULAR) {
 			return MonocularInitialization(pCur, pMap);
 		}
-		if (sensor == Sensor::RGBD || sensor == Sensor::STEREO) {
+		if (sensor == BaseSLAM::CameraSensor::RGBD || sensor == BaseSLAM::CameraSensor::STEREO) {
 			return StereoInitialization(pCur, pMap);
 		}
 	}

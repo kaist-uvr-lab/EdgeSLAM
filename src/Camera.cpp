@@ -58,23 +58,32 @@ namespace EdgeSLAM {
 
 		initUndistortRectifyMap(K, D, cv::Mat(), Knew, cv::Size(mnWidth, mnHeight), CV_32FC1, map1, map2);
 
+		mCamSensor = (BaseSLAM::CameraSensor)params.at<float>(17);
+		mImuSensor= (BaseSLAM::IMUSensor)params.at<float>(18);
+
 		//depth
 		mbf = params.at<float>(14);
 		mThDepth = params.at<float>(15);
 		mDepthMapFactor = params.at<float>(16);
+		mb = mbf / fx;
 
-		if (mbf > 10.0)
-		{
-			mSensor = Sensor::RGBD;
+		if (mbf > 10.0) {
 			mThDepth = mbf * mThDepth / fx;
 			if (fabs(mDepthMapFactor) < 1e-5)
 				mDepthMapFactor = 1;
 			else
 				mDepthMapFactor = 1.0f / mDepthMapFactor;
-		}else{
-			mSensor = Sensor::MONOCULAR;
+		}
+		std::cout << "test = " << params.at<float>(17) << std::endl;
+		if (mCamSensor == BaseSLAM::CameraSensor::MONOCULAR) 
+		{
+			std::cout <<"Monocular = " << mbf << " " << mThDepth << " " << params.at<float>(15) << " " << fx << " " << mDepthMapFactor << std::endl;
 		}
 
+		if (mCamSensor == BaseSLAM::CameraSensor::RGBD)
+		{
+			std::cout <<"RGBD = " << mbf << " " << mThDepth << " " << params.at<float>(15) << " " << fx << " " << mDepthMapFactor << std::endl;
+		}
 	}
 	Camera::Camera(int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5)
 		:mnWidth(_w), mnHeight(_h), fx(_fx), fy(_fy), cx(_cx), cy(_cy), invfx(1.0/fx), invfy(1.0/fy)
@@ -121,7 +130,7 @@ namespace EdgeSLAM {
 		initUndistortRectifyMap(K, D, cv::Mat(), Knew, cv::Size(mnWidth, mnHeight), CV_32FC1, map1, map2);
 		//cv::getOptimalNewCameraMatrix()
 
-		mSensor = Sensor::MONOCULAR;
+		mCamSensor = BaseSLAM::CameraSensor::MONOCULAR;
 	}
 
 	bool Camera::is_in_image(float x, float y, float z) {

@@ -522,7 +522,7 @@ namespace EdgeSLAM{
 			if (pUser->mbMapping)
 			{
 				//initialization
-				auto res = system->mpInitializer->Initialize(cam->mSensor, frame, map);
+				auto res = system->mpInitializer->Initialize(cam->mCamSensor, frame, map);
 				map->SetState(res);
 				if (res == MapState::Initialized) {
 					trackState = UserState::Success;
@@ -537,8 +537,8 @@ namespace EdgeSLAM{
 					user->mapKeyFrames[kf2->mnId] = kf2;*/
 					pUser->mpRefKF = kf2;
 					pUser->mnLastKeyFrameID = frame->mnFrameID;
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2);
+					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, true);
+					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2, true);
 
 					for (int i = 0; i < frame->N; i++)
 					{
@@ -643,11 +643,10 @@ namespace EdgeSLAM{
 			//check keyframe
 			if (pUser->mbMapping && pUser->mpRefKF) {
 				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
-					bNeedKF = true;
-					Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
+					pUser->mbNewKF = true;
+					//Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
 				}
 			}
-
 		}
 		else
 			pUser->PoseDatas.Update(id, cv::Mat());
@@ -668,7 +667,7 @@ namespace EdgeSLAM{
 		////visualization
 	}
 
-	void Tracker::Track(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, const cv::Mat& img, double ts) {
+	void Tracker::Track(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, double ts) {
 		auto pUser = system->GetUser(user);
 		if (!pUser)
 			return;
@@ -700,20 +699,20 @@ namespace EdgeSLAM{
 			
 			if (pUser->mbMapping) {
 				//initialization
-				auto res = system->mpInitializer->Initialize(cam->mSensor, frame, map);
+				auto res = system->mpInitializer->Initialize(cam->mCamSensor, frame, map);
 				map->SetState(res);
 
 				if (res == MapState::Initialized) {
 					trackState = UserState::Success;
-					if (cam->mSensor == Sensor::RGBD || cam->mSensor == Sensor::STEREO) {
+					if (cam->mCamSensor == BaseSLAM::CameraSensor::RGBD || cam->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
 						auto kf1 = system->mpInitializer->mpInitKeyFrame1;
 						kf1->sourceName = user;
 						map->mvpKeyFrameOrigins.push_back(kf1);
 						pUser->mpRefKF = kf1;
 						pUser->mnLastKeyFrameID = frame->mnFrameID;
-						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, false);
 					}
-					if (cam->mSensor == Sensor::MONOCULAR) {
+					if (cam->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR) {
 						
 						auto kf1 = system->mpInitializer->mpInitKeyFrame1;
 						auto kf2 = system->mpInitializer->mpInitKeyFrame2;
@@ -726,8 +725,8 @@ namespace EdgeSLAM{
 						user->mapKeyFrames[kf2->mnId] = kf2;*/
 						pUser->mpRefKF = kf2;
 						pUser->mnLastKeyFrameID = frame->mnFrameID;
-						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1);
-						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2);
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, false);
+						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2, false);
 					}
 					
 					for (int i = 0; i < frame->N; i++)
@@ -777,7 +776,6 @@ namespace EdgeSLAM{
 					frame->SetPose(Tpredict);
 					bTrack = Tracker::TrackWithPrevFrame(prevFrame, frame, system->mpFeatureTracker->max_descriptor_distance, system->mpFeatureTracker->min_descriptor_distance);
 				}
-				
 			}
 			
 			if (bTrack) {
@@ -861,7 +859,8 @@ namespace EdgeSLAM{
 			return false;
 		}
 		int nopt = Optimizer::PoseOptimization(cur);
-		
+		/*if(res - nopt > 50)
+		std::cout <<"prev optimization =" << res-nopt << " " << nopt << std::endl;*/
 		// Discard outliers
 		//int nmatchesMap = DiscardOutliers(cur);
 		return nopt >=10;
@@ -877,14 +876,15 @@ namespace EdgeSLAM{
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
 		if (nMatch > 0) {
 			float thRadius = 1.0;
-			if (user->mpCamera->mSensor == Sensor::RGBD)
+			if (user->mpCamera->mCamSensor == BaseSLAM::CameraSensor::RGBD)
 				thRadius = 3.0;
 			if (cur->mnFrameID < user->mnLastRelocFrameId + 2)
 				thRadius = 5.0;
 
-			int a = SearchPoints::SearchMapByProjection(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs, thMaxDesc, thMinDesc, thRadius);
-			Optimizer::PoseOptimization(cur);
-
+			int nmatch = SearchPoints::SearchMapByProjection(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs, thMaxDesc, thMinDesc, thRadius);
+			int nopt = Optimizer::PoseOptimization(cur);
+			/*if (nmatch - nopt > 50)
+			std::cout << "map optimization " << nmatch-nopt << " " << nopt << std::endl;*/
 			////user update
 			auto setPrevKFs = user->mSetLocalKeyFrames.Get();
 			user->mSetLocalKeyFrames.Set(pLocalMap->mspLocalKFs);
@@ -1168,6 +1168,23 @@ namespace EdgeSLAM{
 		// Thresholds
 		float thRefRatio = 0.9f;
 		
+		int nNonTrackedClose = 0;
+		int nTrackedClose = 0;
+		if (cur->mpCamera->mCamSensor != BaseSLAM::CameraSensor::MONOCULAR)
+		{
+			for (int i = 0; i < cur->N; i++)
+			{
+				if (cur->mvDepth[i] > 0 && cur->mvDepth[i] < cur->mThDepth)
+				{
+					if (cur->mvpMapPoints[i] && !cur->mvbOutliers[i])
+						nTrackedClose++;
+					else
+						nNonTrackedClose++;
+				}
+			}
+		}
+		bool bNeedToInsertClose = (nTrackedClose < 100) && (nNonTrackedClose > 70);
+
 		// Condition 1a: More than "MaxFrames" have passed from last keyframe insertion
 		const bool c1a = cur->mnFrameID >= nLastKeyFrameId + nMaxFrames;
 		// Condition 1b: More than "MinFrames" have passed and Local Mapping is idle
@@ -1175,7 +1192,7 @@ namespace EdgeSLAM{
 		//Condition 1c: tracking is weak
 		//const bool c1c = mSensor != System::MONOCULAR && (mnMatchesInliers<nRefMatches*0.25 || bNeedToInsertClose);
 		// Condition 2: Few tracked points compared to reference keyframe. Lots of visual odometry compared to map matches.
-		const bool c2 = (nMatchesInliers<nRefMatches*thRefRatio) && nMatchesInliers>15 || nRefMatches < 100;
+		const bool c2 = (nMatchesInliers<nRefMatches*thRefRatio) || bNeedToInsertClose;
 		
 		//std::cout << "need new keyframe " <<c1a<<" "<<c1b<<" "<<c2 <<" "<<nMatchesInliers<<" "<<nRefMatches<<" "<<thRefRatio << std::endl;
 
@@ -1205,8 +1222,10 @@ namespace EdgeSLAM{
 		user->mbNewKF = true;
 		user->mnLastKeyFrameID = cur->mnFrameID;
 
-		if (user->mpCamera->mSensor == Sensor::RGBD) {
-
+		if(false)
+		//if (user->mpCamera->mSensor == Sensor::RGBD) 
+		{
+			int thnew = 100;
 			std::chrono::high_resolution_clock::time_point start = std::chrono::high_resolution_clock::now();
 			long long ts = start.time_since_epoch().count();
 			
@@ -1224,7 +1243,6 @@ namespace EdgeSLAM{
 				if (cur->mvDepth[i] < 0.0)
 					continue;
 				vDepthIdx.push_back(std::make_pair(cur->mvDepth[i], i));
-				
 			}
 			if (!vDepthIdx.empty())
 			{
@@ -1240,17 +1258,17 @@ namespace EdgeSLAM{
 					pNewMP->ComputeDistinctiveDescriptors();
 					pNewMP->UpdateNormalAndDepth();
 					map->AddMapPoint(pNewMP);
+					map->mlpNewMPs.push_back(pNewMP);
 					cur->mvpMapPoints[i] = pNewMP;
 					cur->mvbOutliers[i] = false;
 					nnew++;
-					if (vDepthIdx[j].first > cur->mThDepth && nnew > 100)
+					if (vDepthIdx[j].first > cur->mThDepth && nnew > thnew)
 						break;
 				}
 			}
-			//std::cout << "new mp from depth::" <<nnew<< std::endl;
 		}
 
-		pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, pKF);
+		pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, pKF, !user->mbPLPOpt);
 		map->SetNotStop(false);
 		user->KeyFrames.Update(cur->mnFrameID, pKF);
 	}
