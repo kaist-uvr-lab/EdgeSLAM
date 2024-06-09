@@ -10,6 +10,7 @@
 #include <SearchPoints.h>
 #include <FeatureTracker.h>
 #include <Converter.h>
+#include <DataConverter.h>
 #include <Optimizer.h>
 #include <windows.h>
 
@@ -228,7 +229,7 @@ namespace EdgeSLAM {
 					const float s = pSolver->GetEstimatedScale();
 					SearchPoints::SearchBySim3(kf, pKF, vpMapPointMatches, s, R, t);
 
-					g2o::Sim3 gScm(Converter::toMatrix3d(R), Converter::toVector3d(t), s);
+					BaseSLAM::Optimization::Sim3 gScm(Converter::toMatrix3d(R), Converter::toVector3d(t), s);
 					const int nInliers = Optimizer::OptimizeSim3(kf, pKF, vpMapPointMatches, gScm, 10, map->mbFixScale);
 
 					// If optimization is succesful stop ransacs and continue
@@ -236,9 +237,9 @@ namespace EdgeSLAM {
 					{
 						bMatch = true;
 						map->mpMatchedKF = pKF;
-						g2o::Sim3 gSmw(Converter::toMatrix3d(pKF->GetRotation()), Converter::toVector3d(pKF->GetTranslation()), 1.0);
+						BaseSLAM::Optimization::Sim3 gSmw(Converter::toMatrix3d(pKF->GetRotation()), Converter::toVector3d(pKF->GetTranslation()), 1.0);
 						map->mg2oScw = gScm*gSmw;
-						map->mScw = Converter::toCvMat(map->mg2oScw);
+						map->mScw = CommonUtils::DataConverter::toCvMat(map->mg2oScw);
 						map->mvpCurrentMatchedPoints = vpMapPointMatches;
 						break;
 					}
@@ -358,15 +359,15 @@ namespace EdgeSLAM {
 					cv::Mat Tic = Tiw*Twc;
 					cv::Mat Ric = Tic.rowRange(0, 3).colRange(0, 3);
 					cv::Mat tic = Tic.rowRange(0, 3).col(3);
-					g2o::Sim3 g2oSic(Converter::toMatrix3d(Ric), Converter::toVector3d(tic), 1.0);
-					g2o::Sim3 g2oCorrectedSiw = g2oSic*map->mg2oScw;
+					BaseSLAM::Optimization::Sim3 g2oSic(Converter::toMatrix3d(Ric), Converter::toVector3d(tic), 1.0);
+					BaseSLAM::Optimization::Sim3 g2oCorrectedSiw = g2oSic*map->mg2oScw;
 					//Pose corrected with the Sim3 of the loop closure
 					CorrectedSim3[pKFi] = g2oCorrectedSiw;
 				}
 
 				cv::Mat Riw = Tiw.rowRange(0, 3).colRange(0, 3);
 				cv::Mat tiw = Tiw.rowRange(0, 3).col(3);
-				g2o::Sim3 g2oSiw(Converter::toMatrix3d(Riw), Converter::toVector3d(tiw), 1.0);
+				BaseSLAM::Optimization::Sim3 g2oSiw(Converter::toMatrix3d(Riw), Converter::toVector3d(tiw), 1.0);
 				//Pose without correction
 				NonCorrectedSim3[pKFi] = g2oSiw;
 			}
@@ -377,10 +378,10 @@ namespace EdgeSLAM {
 			for (KeyFrameAndPose::iterator mit = CorrectedSim3.begin(), mend = CorrectedSim3.end(); mit != mend; mit++)
 			{
 				KeyFrame* pKFi = mit->first;
-				g2o::Sim3 g2oCorrectedSiw = mit->second;
-				g2o::Sim3 g2oCorrectedSwi = g2oCorrectedSiw.inverse();
+				BaseSLAM::Optimization::Sim3 g2oCorrectedSiw = mit->second;
+				BaseSLAM::Optimization::Sim3 g2oCorrectedSwi = g2oCorrectedSiw.inverse();
 
-				g2o::Sim3 g2oSiw = NonCorrectedSim3[pKFi];
+				BaseSLAM::Optimization::Sim3 g2oSiw = NonCorrectedSim3[pKFi];
 
 				std::vector<MapPoint*> vpMPsi = pKFi->GetMapPointMatches();
 				for (size_t iMP = 0, endMPi = vpMPsi.size(); iMP<endMPi; iMP++)
@@ -500,8 +501,8 @@ namespace EdgeSLAM {
 		{
 			KeyFrame* pKF = mit->first;
 
-			g2o::Sim3 g2oScw = mit->second;
-			cv::Mat cvScw = Converter::toCvMat(g2oScw);
+			BaseSLAM::Optimization::Sim3 g2oScw = mit->second;
+			cv::Mat cvScw = CommonUtils::DataConverter::toCvMat(g2oScw);
 
 			std::vector<MapPoint*> vpReplacePoints(map->mvpLoopMapPoints.size(), static_cast<MapPoint*>(nullptr));
 			SearchPoints::Fuse(pKF, cvScw, map->mvpLoopMapPoints, vpReplacePoints, 4.0);

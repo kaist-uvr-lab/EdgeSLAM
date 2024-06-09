@@ -11,7 +11,7 @@ namespace EdgeSLAM {
 		return vDesc;
 	}
 
-	g2o::SE3Quat Converter::toSE3Quat(const cv::Mat &cvT)
+	/*g2o::SE3Quat Converter::toSE3Quat(const cv::Mat &cvT)
 	{
 		Eigen::Matrix<double, 3, 3> R;
 		R << cvT.at<float>(0, 0), cvT.at<float>(0, 1), cvT.at<float>(0, 2),
@@ -35,7 +35,7 @@ namespace EdgeSLAM {
 		Eigen::Vector3d eigt = Sim3.translation();
 		double s = Sim3.scale();
 		return toCvSE3(s*eigR, eigt);
-	}
+	}*/
 
 	cv::Mat Converter::toCvMat(const Eigen::Matrix<double, 4, 4> &m)
 	{

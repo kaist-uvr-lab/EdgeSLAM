@@ -5,7 +5,8 @@
 #include <opencv2/opencv.hpp>
 #include <opencv2/core.hpp>
 #include <DBoW3.h>
-#include "g2o/types/sim3/types_seven_dof_expmap.h"
+//#include "g2o/types/sim3/types_seven_dof_expmap.h"
+#include <Optimize/seven_dof_expmap.h>
 #include <mutex>
 
 namespace EdgeSLAM {

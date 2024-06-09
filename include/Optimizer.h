@@ -9,10 +9,13 @@
 #include "g2o/core/block_solver.h"
 #include "g2o/core/optimization_algorithm_levenberg.h"
 #include "g2o/solvers/eigen/linear_solver_eigen.h"
-#include "g2o/types/sba/types_six_dof_expmap.h"
 #include "g2o/core/robust_kernel_impl.h"
 #include "g2o/solvers/dense/linear_solver_dense.h"
-#include "g2o/types/sim3/types_seven_dof_expmap.h"
+
+#include <Optimize/Sim3.h>
+
+//#include "g2o/types/sba/types_six_dof_expmap.h"
+//#include "g2o/types/sim3/types_seven_dof_expmap.h"
 
 namespace EdgeSLAM {
 	class MapPoint;
@@ -33,7 +36,7 @@ namespace EdgeSLAM {
 		int static PoseOptimization(Frame* pFrame);
 
 		int static OptimizeSim3(KeyFrame* pKF1, KeyFrame* pKF2, std::vector<MapPoint *> &vpMatches1,
-			g2o::Sim3 &g2oS12, const float th2, const bool bFixScale);
+			BaseSLAM::Optimization::Sim3 &g2oS12, const float th2, const bool bFixScale);
 		void static OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* pCurKF,
 			const KeyFrameAndPose &NonCorrectedSim3,
 			const KeyFrameAndPose &CorrectedSim3,

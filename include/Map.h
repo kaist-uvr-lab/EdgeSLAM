@@ -97,7 +97,7 @@ namespace EdgeSLAM {
 		std::vector<MapPoint*> mvpCurrentMatchedPoints;
 		std::vector<MapPoint*> mvpLoopMapPoints;
 		cv::Mat mScw;
-		g2o::Sim3 mg2oScw;
+		BaseSLAM::Optimization::Sim3 mg2oScw;
 
 		std::atomic<int> mnLastLoopKFid;
 		std::atomic<bool> mbRunningGBA;
