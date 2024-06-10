@@ -28,8 +28,10 @@
 
 #include <Optimize/VertexPoint.h>
 #include <Optimize/VertexFrame.h>
-#include <Optimize/EdgePoint3D.h>
-#include <Optimize/EdgeStereoPoint3D.h>
+#include <Optimize/EdgeSE3MonoFrame.h>
+#include <Optimize/EdgeSE3MonoFramePoint.h>
+#include <Optimize/EdgeSE3StereoFrame.h>
+#include <Optimize/EdgeSE3StereoFramePoint.h>
 #include <Optimize/seven_dof_expmap.h>
 
 namespace EdgeSLAM {
@@ -110,7 +112,7 @@ namespace EdgeSLAM {
 					Eigen::Matrix<double, 2, 1> obs;
 					obs << kpUn.pt.x, kpUn.pt.y;
 
-					auto e = new BaseSLAM::Optimization::EdgePoint3D();
+					auto e = new BaseSLAM::Optimization::EdgeSE3MonoFramePoint();
 
 					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
 					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
@@ -137,7 +139,7 @@ namespace EdgeSLAM {
 					Eigen::Matrix<double, 3, 1> obs;
 					obs << kpUn.pt.x, kpUn.pt.y, pKF->mvuRight[mit->second];
 
-					auto e = new BaseSLAM::Optimization::EdgeStereoPoint3D();
+					auto e = new BaseSLAM::Optimization::EdgeSE3StereoFramePoint();
 
 					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
 					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
@@ -248,12 +250,12 @@ namespace EdgeSLAM {
 		// Set MapPoint vertices
 		int N = pFrame->N;
 
-		std::vector<BaseSLAM::Optimization::EdgePoint3D*> vpEdgesMono;
+		std::vector<BaseSLAM::Optimization::EdgeSE3MonoFrame*> vpEdgesMono;
 		std::vector<size_t> vnIndexEdgeMono;
 		vpEdgesMono.reserve(N);
 		vnIndexEdgeMono.reserve(N);
 		
-		std::vector<BaseSLAM::Optimization::EdgeStereoPoint3D*> vpEdgesStereo;
+		std::vector<BaseSLAM::Optimization::EdgeSE3StereoFrame*> vpEdgesStereo;
 		std::vector<size_t> vnIndexEdgeStereo;
 		vpEdgesStereo.reserve(N);
 		vnIndexEdgeStereo.reserve(N);
@@ -281,7 +283,7 @@ namespace EdgeSLAM {
 						cv::KeyPoint& kpUn = pFrame->mvKeysUn[i];
 						obs << kpUn.pt.x, kpUn.pt.y;
 
-						auto e = new BaseSLAM::Optimization::EdgePoint3D();
+						auto e = new BaseSLAM::Optimization::EdgeSE3MonoFrame();
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(0)));
 						e->setMeasurement(obs);
@@ -300,8 +302,7 @@ namespace EdgeSLAM {
 						e->pos_w[0] = Xw.at<float>(0);
 						e->pos_w[1] = Xw.at<float>(1);
 						e->pos_w[2] = Xw.at<float>(2);
-						e->bPose = true;
-
+						
 						optimizer.addEdge(e);
 
 						vpEdgesMono.push_back(e);
@@ -315,7 +316,7 @@ namespace EdgeSLAM {
 						cv::KeyPoint& kpUn = pFrame->mvKeysUn[i];
 						obs << kpUn.pt.x, kpUn.pt.y, pFrame->mvuRight[i];
 
-						auto e = new BaseSLAM::Optimization::EdgeStereoPoint3D();
+						auto e = new BaseSLAM::Optimization::EdgeSE3StereoFrame();
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(0)));
 						e->setMeasurement(obs);
@@ -336,8 +337,7 @@ namespace EdgeSLAM {
 						e->pos_w[0] = Xw.at<float>(0);
 						e->pos_w[1] = Xw.at<float>(1);
 						e->pos_w[2] = Xw.at<float>(2);
-						e->bPose = true;
-
+						
 						optimizer.addEdge(e);
 						vpEdgesStereo.push_back(e);
 						vnIndexEdgeStereo.push_back(i);
@@ -433,7 +433,6 @@ namespace EdgeSLAM {
 		auto SE3quat_recov = vSE3_recov->estimate();
 		cv::Mat pose = CommonUtils::DataConverter::toCvMat(SE3quat_recov);
 		pFrame->SetPose(pose);
-		std::cout << "pose = " << nInitialCorrespondences - nBad << std::endl;
 		return nInitialCorrespondences - nBad;
 	}
 
@@ -534,7 +533,7 @@ namespace EdgeSLAM {
 		// Set MapPoint vertices
 		const int nExpectedSize = (lLocalKeyFrames.size() + lFixedCameras.size())*lLocalMapPoints.size();
 
-		std::vector<BaseSLAM::Optimization::EdgePoint3D*> vpEdgesMono;
+		std::vector<BaseSLAM::Optimization::EdgeSE3MonoFramePoint*> vpEdgesMono;
 		vpEdgesMono.reserve(nExpectedSize);
 
 		std::vector<KeyFrame*> vpEdgeKFMono;
@@ -543,7 +542,7 @@ namespace EdgeSLAM {
 		std::vector<MapPoint*> vpMapPointEdgeMono;
 		vpMapPointEdgeMono.reserve(nExpectedSize);
 
-		std::vector<BaseSLAM::Optimization::EdgeStereoPoint3D*> vpEdgesStereo;
+		std::vector<BaseSLAM::Optimization::EdgeSE3StereoFramePoint*> vpEdgesStereo;
 		vpEdgesStereo.reserve(nExpectedSize);
 
 		std::vector<KeyFrame*> vpEdgeKFStereo;
@@ -580,7 +579,7 @@ namespace EdgeSLAM {
 						Eigen::Matrix<double, 2, 1> obs;
 						obs << kpUn.pt.x, kpUn.pt.y;
 
-						auto e = new BaseSLAM::Optimization::EdgePoint3D();
+						auto e = new BaseSLAM::Optimization::EdgeSE3MonoFramePoint();
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
 						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
@@ -607,7 +606,7 @@ namespace EdgeSLAM {
 						Eigen::Matrix<double, 3, 1> obs;
 						obs << kpUn.pt.x, kpUn.pt.y, pKFi->mvuRight[mit->second];
 
-						auto e = new BaseSLAM::Optimization::EdgeStereoPoint3D();
+						auto e = new BaseSLAM::Optimization::EdgeSE3StereoFramePoint();
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
 						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));

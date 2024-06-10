@@ -65,9 +65,9 @@ namespace EdgeSLAM {
 			pMapper->SearchInNeighbors(map, targetKF);
 		
 		map->mbAbortBA = false;
-		if (map->mnNumMappingFrames == 1 && !map->stopRequested())
+		if (map->mnNumMappingFrames == 1 && !map->stopRequested() && bBA)
 		{
-			if (map->GetNumKeyFrames() > 2 && bBA) {
+			if (map->GetNumKeyFrames() > 2 ) {
 				Optimizer::LocalBundleAdjustment(targetKF, &map->mbAbortBA, map, ts);
 			}
 			pMapper->KeyFrameCulling(map, targetKF);
