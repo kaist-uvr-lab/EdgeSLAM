@@ -149,6 +149,7 @@ namespace EdgeSLAM {
 
 		std::vector<float> mvuRight;
 		std::vector<float> mvDepth;
+		std::vector<int> mvLabel;
 
 		////BoW
 		//DBoW2::BowVector mBowVec;

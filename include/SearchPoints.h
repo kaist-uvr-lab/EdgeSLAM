@@ -35,6 +35,8 @@ namespace EdgeSLAM {
 		static bool CheckDistEpipolarLine(const cv::KeyPoint &kp1, const cv::KeyPoint &kp2, const cv::Mat &F12, const KeyFrame* pKF2);
 		static void ComputeThreeMaxima(std::vector<int>* histo, const int L, int &ind1, int &ind2, int &ind3);
 		static float RadiusByViewingCos(const float &viewCos);
+
+		static int SearchKeyByPlane(KeyFrame* pKF, Frame* F, std::vector<std::pair<int, int>>& vecMatches, float thMinDesc = 50, float thMaxDesc = 100, float thRadius = 15.0, bool bCheckOri = true);
 	};
 }
 #endif

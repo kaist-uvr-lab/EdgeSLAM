@@ -277,9 +277,63 @@ namespace EdgeSLAM {
 				lit++;
 		}
 	}
+	void LocalMapper::CreateNewMapPointsWithPlane(SLAM* system, std::string name, Map* map, KeyFrame* targetKF, long long ts, float th) {
+		
+		std::vector<std::pair<float, int> > vDepthIdx;
+		vDepthIdx.reserve(targetKF->N);
+
+		int nnew = 0;
+		int thnew = 100;
+		auto mvpMPs = targetKF->mvpMapPoints.get();
+		for (int i = 0; i < targetKF->N; i++) {
+			auto pMPi = mvpMPs[i];
+			if (pMPi && !pMPi->isBad())
+				continue;
+			if (targetKF->mvLabel[i] <= 0)
+				continue;
+			if (targetKF->mvDepth[i] < 0.0)
+				continue;
+			vDepthIdx.push_back(std::make_pair(targetKF->mvDepth[i], i));
+		}
+
+		if (!vDepthIdx.empty())
+		{
+			int nnew = 0;
+			int thnew = 100;
+
+			sort(vDepthIdx.begin(), vDepthIdx.end());
+			int idx = (vDepthIdx.size() - 1) / 2;
+			float medianDepth = vDepthIdx[idx].first * th;
+			std::cout << "median depth = " << vDepthIdx[idx].first << " " << th << " " << medianDepth << std::endl;
+			cv::Mat mat;
+
+			cv::Mat Rwc = targetKF->GetRotation().t();
+			cv::Mat twc = targetKF->GetCameraCenter();
+			cv::Mat matPointData;
+			for (size_t j = 0; j < vDepthIdx.size(); j++)
+			{
+				int i = vDepthIdx[j].second;
+				cv::Mat x3D = targetKF->UnprojectStereo(i, Rwc, twc);
+				EdgeSLAM::MapPoint* pNewMP = new EdgeSLAM::MapPoint(x3D, targetKF, map, ts);
+				pNewMP->AddObservation(targetKF, i);
+				targetKF->AddMapPoint(pNewMP, i);
+				pNewMP->ComputeDistinctiveDescriptors();
+				pNewMP->UpdateNormalAndDepth();
+				pNewMP->mnLabelID = targetKF->mvLabel[i];
+				map->AddMapPoint(pNewMP);
+				map->mlpNewMPs.push_back(pNewMP);
+				nnew++;
+				mat.push_back(x3D.t());
+				if (vDepthIdx[j].first > medianDepth)// && nnew > thnew)
+					break;
+				system->RegistVisualData(name, "MapPoints", mat);
+			}
+
+		}
+	}
 	void LocalMapper::CreateNewMapPointsWithDepth(Map* map, KeyFrame* targetKF, long long ts)
 	{
-		if (targetKF->mpCamera->mCamSensor != BaseSLAM::CameraSensor::RGBD)
+		if (targetKF->mpCamera->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR)
 			return;
 		cv::Mat Rwc = targetKF->GetRotation().t();
 		cv::Mat twc = targetKF->GetCameraCenter();
@@ -646,7 +700,7 @@ namespace EdgeSLAM {
 		int ntest2 = 0;
 		for (auto iter = spNewDepthMPs.begin(), iend = spNewDepthMPs.end(); iter != iend; iter++) {
 			auto pMPi = *iter;
-			if (!pMPi || pMPi->isBad())
+			if (!pMPi || pMPi->isBad()) 
 				continue;
 			if (pMPi->Observations() == 1){
 				pMPi->SetBadFlag();
@@ -655,7 +709,7 @@ namespace EdgeSLAM {
 			if (pMPi->Observations() > 1)
 				ntest2++;
 		}
-		//std::cout << "new depth mp test err = " <<targetKF->mnId<<" = " << Na << " , " << nFused << "==" << ntest << " " << ntest2 << " " << spNewDepthMPs.size() << std::endl;
+		std::cout << "new depth mp test err = " <<targetKF->mnId<<" = " << Na << " , " << nFused << "==" << ntest << " " << ntest2 << " " << spNewDepthMPs.size() << std::endl;
 		// Update connections in covisibility graph
 		targetKF->UpdateConnections();
 	}

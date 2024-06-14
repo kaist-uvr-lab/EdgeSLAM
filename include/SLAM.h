@@ -41,10 +41,6 @@ namespace EdgeSLAM {
 		void Track(int id, std::string user, const cv::Mat& img, double ts = 0.0);
 		void LoadVocabulary();
 		void InitVisualizer(std::string user,std::string name, int w, int h);
-		void ProcessContentGeneration(std::string user, int id);
-		void ProcessSegmentation(std::string user, int id);
-		void ProcessObjectDetection(std::string user, int id);
-		void ProcessDepthEstimation(std::string user, int id);
 	public:
 		ThreadPool::ThreadPool* pool;
 		Initializer* mpInitializer;
@@ -77,6 +73,7 @@ namespace EdgeSLAM {
 		Map* GetMap(std::string name);
 		void RemoveMap(std::string name);
 
+		void VisualizeMatchingImage(const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid);
 		void RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data);
 		void VisualizeImage(std::string mapName, cv::Mat src, int vid);
 

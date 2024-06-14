@@ -59,6 +59,9 @@ namespace EdgeSLAM
 		void operator()(cv::InputArray image, cv::InputArray mask,
 			std::vector<cv::KeyPoint>& keypoints,
 			cv::OutputArray descriptors);
+		void operator()(cv::InputArray image, cv::InputArray mask,
+			std::vector<cv::KeyPoint>& keypoints,
+			cv::OutputArray descriptors, std::vector<cv::Mat>& vImagePyramid);
 		void Compute(cv::InputArray _image, cv::InputArray _mask, std::vector<cv::KeyPoint>& _keypoints, cv::OutputArray _descriptors);
 		void computeDescriptors(const cv::Mat& image, std::vector<cv::KeyPoint>& keypoints, cv::Mat& descriptors);
 		int inline GetLevels() {

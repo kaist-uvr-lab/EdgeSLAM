@@ -28,6 +28,7 @@ namespace EdgeSLAM {
 		void MapPointCulling(Map* map, KeyFrame* targetKF);
 		void CreateNewMapPoints(Map* map, KeyFrame* targetKF, long long ts);
 		void CreateNewMapPointsWithDepth(Map* map, KeyFrame* targetKF, long long ts);
+		void CreateNewMapPointsWithPlane(SLAM* system, std::string name, Map* map, KeyFrame* targetKF, long long ts, float th = 1.2);
 		void SearchInNeighbors(Map* map, KeyFrame* targetKF);
 		void KeyFrameCulling(Map* map, KeyFrame* targetKF);
 		

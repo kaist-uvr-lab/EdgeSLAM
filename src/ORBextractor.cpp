@@ -854,6 +854,70 @@ namespace EdgeSLAM
 			computeOrbDescriptor(keypoints[i], image, &pattern[0], descriptors.ptr((int)i));
 	}
 
+	void ORBextractor::operator()(cv::InputArray _image, cv::InputArray mask,
+		std::vector<cv::KeyPoint>& _keypoints,
+		cv::OutputArray _descriptors, std::vector<cv::Mat>& vImagePyramid)
+	{
+		if (_image.empty())
+			return;
+		Mat image = _image.getMat();
+		assert(image.type() == CV_8UC1);
+
+		// Pre-compute the scale pyramid
+		vImagePyramid = std::vector<cv::Mat>(nlevels);
+		ComputePyramid(image, vImagePyramid);
+
+		vector < vector<KeyPoint> > allKeypoints;
+		ComputeKeyPointsOctTree(vImagePyramid, allKeypoints);
+		//ComputeKeyPointsOld(allKeypoints);
+		Mat descriptors;
+
+		int nkeypoints = 0;
+		for (int level = 0; level < nlevels; ++level)
+			nkeypoints += (int)allKeypoints[level].size();
+		if (nkeypoints == 0)
+			_descriptors.release();
+		else
+		{
+			_descriptors.create(nkeypoints, 32, CV_8U);
+			descriptors = _descriptors.getMat();
+		}
+
+		_keypoints.clear();
+		_keypoints.reserve(nkeypoints);
+
+		int offset = 0;
+		for (int level = 0; level < nlevels; ++level)
+		{
+			vector<KeyPoint>& keypoints = allKeypoints[level];
+			int nkeypointsLevel = (int)keypoints.size();
+
+			if (nkeypointsLevel == 0)
+				continue;
+
+			// preprocess the resized image
+			Mat workingMat = vImagePyramid[level].clone();
+			GaussianBlur(workingMat, workingMat, Size(7, 7), 2, 2, BORDER_REFLECT_101);
+
+			// Compute the descriptors
+			Mat desc = descriptors.rowRange(offset, offset + nkeypointsLevel);
+			computeDescriptors(workingMat, keypoints, desc);
+
+			offset += nkeypointsLevel;
+
+			// Scale keypoint coordinates
+			if (level != 0)
+			{
+				float scale = mvScaleFactor[level]; //getScale(level, firstLevel, scaleFactor);
+				for (vector<KeyPoint>::iterator keypoint = keypoints.begin(),
+					keypointEnd = keypoints.end(); keypoint != keypointEnd; ++keypoint)
+					keypoint->pt *= scale;
+			}
+			// And add the keypoints to the output
+			_keypoints.insert(_keypoints.end(), keypoints.begin(), keypoints.end());
+		}
+	}
+
 	void ORBextractor::operator()(InputArray _image, InputArray _mask, vector<KeyPoint>& _keypoints,
 		OutputArray _descriptors)
 	{

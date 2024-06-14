@@ -11,6 +11,9 @@ namespace EdgeSLAM {
 	void ORBDetector::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors) {
 		(*detector)(image, mask, keypoints, descriptors);
 	}
+	void ORBDetector::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors, std::vector<cv::Mat>& vImagePyramid) {
+		(*detector)(image, mask, keypoints, descriptors, vImagePyramid);
+	}
 	void ORBDetector::Compute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors) {
 		(*detector).Compute(image, mask, keypoints, descriptors);
 	}

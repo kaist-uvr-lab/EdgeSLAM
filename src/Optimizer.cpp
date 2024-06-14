@@ -358,6 +358,7 @@ namespace EdgeSLAM {
 		const float chi2Stereo[4] = { 7.815,7.815,7.815, 7.815 };
 		int its[4] = { 10,10,10,10 };
 
+		int nTest = 0;
 		int nBad = 0;
 		for (size_t it = 0; it<4; it++)
 		{
@@ -385,6 +386,8 @@ namespace EdgeSLAM {
 					pFrame->mvbOutliers[idx] = true;
 					e->setLevel(1);
 					nBad++;
+					if (chi2 < chi2Stereo[it])
+						nTest++;
 				}
 				else
 				{

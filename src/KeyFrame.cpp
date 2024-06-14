@@ -33,6 +33,7 @@ namespace EdgeSLAM {
 			for (int j = 0; j<mnGridRows; j++)
 				mGrid[i][j] = F->mGrid[i][j];
 		}
+		mvLabel = std::vector<int>(N, 0);
 	}
 	KeyFrame:: ~KeyFrame(){
 		

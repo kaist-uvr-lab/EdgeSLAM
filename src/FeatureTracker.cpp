@@ -11,7 +11,9 @@ namespace EdgeSLAM {
 	{
 	}
 	FeatureTracker::~FeatureTracker(){}
-
+	void FeatureTracker::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors, std::vector<cv::Mat>& vImagePyramid) {
+		detector->detectAndCompute(image, mask, keypoints, descriptors, vImagePyramid);
+	}
 	void FeatureTracker::detectAndCompute(cv::InputArray image, cv::InputArray mask, std::vector<cv::KeyPoint>& keypoints, cv::OutputArray descriptors) {
 		detector->detectAndCompute(image, mask, keypoints, descriptors);
 	}

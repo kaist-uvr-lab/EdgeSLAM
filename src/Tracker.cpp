@@ -490,183 +490,6 @@ namespace EdgeSLAM{
 		pUser->mnUsed--;
 	}
 
-	void Tracker::TrackSimulation(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, const cv::Mat& img, double ts) {
-		auto pUser = system->GetUser(user);
-		if (!pUser)
-			return;
-		if (pUser->mbProgress)
-			return;
-		if (id < pUser->mnPrevFrameID)
-			return;
-		pUser->mnUsed++;
-		pUser->mnDebugTrack++;
-		pUser->mbProgress = true;
-		auto cam = pUser->mpCamera;
-		auto map = pUser->mpMap;
-
-		LocalMap* pLocalMap = new LocalCovisibilityMap();
-
-		auto mapState = map->GetState();
-		auto userState = pUser->GetState();
-		auto trackState = UserState::NotEstimated;
-		int nInliers = 0;
-		if (mapState == MapState::NoImages) {
-			//set reference frame
-			map->SetState(MapState::NotInitialized);
-			system->mpInitializer->Init(frame);
-		}
-
-		bool bNeedKF = false;
-		if (mapState == MapState::NotInitialized) {
-
-			if (pUser->mbMapping)
-			{
-				//initialization
-				auto res = system->mpInitializer->Initialize(cam->mCamSensor, frame, map);
-				map->SetState(res);
-				if (res == MapState::Initialized) {
-					trackState = UserState::Success;
-					auto kf1 = system->mpInitializer->mpInitKeyFrame1;
-					auto kf2 = system->mpInitializer->mpInitKeyFrame2;
-
-					kf1->sourceName = user;
-					kf2->sourceName = user;
-
-					map->mvpKeyFrameOrigins.push_back(kf1);
-					/*user->mapKeyFrames[kf1->mnId] = kf1;
-					user->mapKeyFrames[kf2->mnId] = kf2;*/
-					pUser->mpRefKF = kf2;
-					pUser->mnLastKeyFrameID = frame->mnFrameID;
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, true);
-					pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf2, true);
-
-					for (int i = 0; i < frame->N; i++)
-					{
-						if (frame->mvpMapPoints[i])
-						{
-							if (!frame->mvbOutliers[i])
-							{
-								nInliers++;
-							}
-						}
-					}
-				}
-			}
-		}
-		else if (mapState == MapState::Initialized) {
-			bool bTrack = false;
-			if (userState == UserState::NotEstimated || userState == UserState::Failed) {
-				//global localization
-				//set reference keyframe and last keyframe
-				frame->reset_map_points();
-				nInliers = Tracker::Relocalization(map, pUser, frame, system->mpFeatureTracker->min_descriptor_distance);
-				if (nInliers >= 50)
-				{
-					bTrack = true;
-					pUser->mnLastRelocFrameId = frame->mnFrameID;
-					//trackState = UserState::Success;
-				}
-			}
-			else {
-				if (userState == UserState::Success) {
-
-					//std::cout << "Tracker::Start" << std::endl;
-					//auto f_ref = user->mapFrames[user->mnPrevFrameID];
-					auto prevFrame = pUser->prevFrame;
-					prevFrame->check_replaced_map_points();
-
-					cv::Mat Tpredict;
-					if (pUser->mbIMU) {
-						auto Rgyro = pUser->GetGyro();
-						cv::Mat Tgyro = cv::Mat::eye(4, 4, CV_32FC1);
-						Rgyro.copyTo(Tgyro.rowRange(0, 3).colRange(0, 3));
-						Tpredict = Tgyro * pUser->GetPose();
-					}
-					else {
-						Tpredict = pUser->PredictPose();
-					}
-					frame->SetPose(Tpredict);
-					bTrack = Tracker::TrackWithPrevFrame(prevFrame, frame, system->mpFeatureTracker->max_descriptor_distance, system->mpFeatureTracker->min_descriptor_distance);
-				}
-
-			}
-
-			if (bTrack) {
-				nInliers = Tracker::TrackWithLocalMap(pLocalMap, pUser, frame, system->mpFeatureTracker->max_descriptor_distance, system->mpFeatureTracker->min_descriptor_distance);
-				if (frame->mnFrameID < pUser->mnLastRelocFrameId + 30 && nInliers < 50) {
-					bTrack = false;
-				}
-				else if (nInliers < 30) {
-					bTrack = false;
-				}
-				else {
-					bTrack = true;
-				}
-			}
-			if (!bTrack) {
-				trackState = UserState::Failed;
-				nInliers = 0;
-				cv::Mat Rt = cv::Mat::eye(4, 4, CV_32FC1);
-				frame->SetPose(Rt);
-			}
-			if (bTrack)
-				trackState = UserState::Success;
-
-			cv::Mat T = frame->GetPose().clone();
-
-			/*if (pUser->mbBaseLocalMap && pUser->mpRefKF) {
-				pool->EnqueueJob(Tracker::SendLocalMap, system, user, id);
-			}*/
-			//로컬 맵 키프레임 전송 중 에러.
-			//키프레임의 포즈까지 전송.
-
-		}
-
-		pUser->SetState(trackState);
-		if (trackState == UserState::Success) {
-
-			////오브젝트 검출 요청
-			//Segmentator::RequestObjectDetection(user->userName, frame->mnFrameID);
-
-			//pose update
-			cv::Mat T = frame->GetPose();
-			cv::Mat R = T.rowRange(0, 3).colRange(0, 3);
-			cv::Mat t = T.rowRange(0, 3).col(3);
-			R.convertTo(R, CV_64FC1);
-			t.convertTo(t, CV_64FC1);
-			pUser->mpKalmanFilter->fillMeasurements(t, R);
-			pUser->mpKalmanFilter->updateKalmanFilter(t, R);
-			pUser->UpdatePose(T, ts);
-			pUser->PoseDatas.Update(id, T);
-
-			pUser->MapServerTrajectories.Update(id, T.inv());
-			//check keyframe
-			if (pUser->mbMapping && pUser->mpRefKF) {
-				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
-					pUser->mbNewKF = true;
-					//Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
-				}
-			}
-		}
-		else
-			pUser->PoseDatas.Update(id, cv::Mat());
-
-		pUser->mnPrevFrameID = pUser->mnCurrFrameID.load();
-		pUser->mnCurrFrameID = frame->mnFrameID;
-
-		if (mapState == MapState::Initialized && pUser->prevFrame && pUser->prevFrame->mnShared == 0)
-			delete pUser->prevFrame;
-		pUser->prevFrame = frame;
-		pUser->mbProgress = false;
-
-		///결과 기록
-
-		delete pLocalMap;
-		pUser->mnDebugTrack--;
-		pUser->mnUsed--;
-		////visualization
-	}
-
 	void Tracker::Track(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, double ts) {
 		auto pUser = system->GetUser(user);
 		if (!pUser)
@@ -694,7 +517,7 @@ namespace EdgeSLAM{
 			map->SetState(MapState::NotInitialized);
 			system->mpInitializer->Init(frame);
 		}
-
+		std::vector<MapPoint*> vpTempMPs;
 		if (mapState == MapState::NotInitialized) {
 			
 			if (pUser->mbMapping) {
@@ -703,6 +526,7 @@ namespace EdgeSLAM{
 				map->SetState(res);
 
 				if (res == MapState::Initialized) {
+					std::cout << "initialized" << std::endl;
 					trackState = UserState::Success;
 					if (cam->mCamSensor == BaseSLAM::CameraSensor::RGBD || cam->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
 						auto kf1 = system->mpInitializer->mpInitKeyFrame1;
@@ -710,7 +534,7 @@ namespace EdgeSLAM{
 						map->mvpKeyFrameOrigins.push_back(kf1);
 						pUser->mpRefKF = kf1;
 						pUser->mnLastKeyFrameID = frame->mnFrameID;
-						pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, false);
+						//pool->EnqueueJob(LocalMapper::ProcessMapping, pool, system, map, kf1, false);
 					}
 					if (cam->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR) {
 						
@@ -763,6 +587,8 @@ namespace EdgeSLAM{
 					auto prevFrame = pUser->prevFrame;
 					prevFrame->check_replaced_map_points();
 
+					//UpdateLastFrame(prevFrame, pUser->mpMap, prevFrame->mThDepth, pUser->mnLastKeyFrameID, vpTempMPs);
+
 					cv::Mat Tpredict;
 					if (pUser->mbIMU) {
 						auto Rgyro = pUser->GetGyro();
@@ -798,10 +624,17 @@ namespace EdgeSLAM{
 			}
 			if (bTrack)
 				trackState = UserState::Success;
-			
+			if (frame->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
+				std::cout << "tracking = " <<frame->mnFrameID<<" = " << bTrack << std::endl;
+			}
 			cv::Mat T = frame->GetPose().clone();
 		}
 		
+		for (auto pTempMP : vpTempMPs) {
+			if (pTempMP)
+				delete pTempMP;
+		}
+
 		pUser->SetState(trackState);
 		if (trackState == UserState::Success) {
 			
@@ -849,6 +682,7 @@ namespace EdgeSLAM{
 	
 	bool Tracker::TrackWithPrevFrame(Frame* prev, Frame* cur, float thMaxDesc, float thMinDesc){
 		cur->reset_map_points();
+
 		int res =SearchPoints::SearchFrameByProjection(prev, cur, thMaxDesc, thMinDesc);
 		if (res < 20) {
 			cur->reset_map_points();
@@ -859,6 +693,9 @@ namespace EdgeSLAM{
 			return false;
 		}
 		int nopt = Optimizer::PoseOptimization(cur);
+		if (prev->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
+			std::cout << "prev match = " <<cur->mnFrameID<< " = " << res << " " << nopt << std::endl;
+		}
 		/*if(res - nopt > 50)
 		std::cout <<"prev optimization =" << res-nopt << " " << nopt << std::endl;*/
 		// Discard outliers
@@ -871,9 +708,10 @@ namespace EdgeSLAM{
 	int Tracker::TrackWithLocalMap(LocalMap* pLocalMap, User* user, Frame* cur, float thMaxDesc, float thMinDesc){
 		
 		pLocalMap->UpdateLocalMap(user, cur);
-		
+		std::cout << "a" << std::endl;
 		//update visible
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
+		std::cout << "b , " <<nMatch<<" = "<< pLocalMap->mvpLocalMPs.size() << std::endl;
 		if (nMatch > 0) {
 			float thRadius = 1.0;
 			if (user->mpCamera->mCamSensor == BaseSLAM::CameraSensor::RGBD)
@@ -886,6 +724,11 @@ namespace EdgeSLAM{
 			/*if (nmatch - nopt > 50)
 			std::cout << "map optimization " << nmatch-nopt << " " << nopt << std::endl;*/
 			////user update
+
+			if (cur->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
+				std::cout << "local map match = " <<cur->mnFrameID <<" = " << nmatch << " " << nopt << " : " << pLocalMap->mvpLocalMPs.size() << std::endl;
+			}
+
 			auto setPrevKFs = user->mSetLocalKeyFrames.Get();
 			user->mSetLocalKeyFrames.Set(pLocalMap->mspLocalKFs);
 
@@ -1075,6 +918,65 @@ namespace EdgeSLAM{
 			return true;
 		}*/
 	}
+
+	void Tracker::UpdateLastFrame(Frame* pPrev, Map* MAP, const float& thDepth, const int& nLastKeyFrameId, std::vector<MapPoint*>& vpTempMPs) {
+		if (!pPrev || nLastKeyFrameId == pPrev->mnFrameID || pPrev->mpCamera->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR)
+			return;
+
+		std::vector<std::pair<float, int> > vDepthIdx;
+		vDepthIdx.reserve(pPrev->N);
+		for (int i = 0; i < pPrev->N; i++)
+		{
+			float z = pPrev->mvDepth[i];
+			if (z > 0)
+			{
+				vDepthIdx.push_back(std::make_pair(z, i));
+			}
+		}
+
+		if (vDepthIdx.empty())
+			return;
+
+		std::sort(vDepthIdx.begin(), vDepthIdx.end());
+
+		cv::Mat Rwc = pPrev->GetRotation().t();
+		cv::Mat twc = pPrev->GetCameraCenter();
+
+		int nPoints = 0;
+		for (size_t j = 0; j < vDepthIdx.size(); j++)
+		{
+			int i = vDepthIdx[j].second;
+
+			bool bCreateNew = false;
+
+			MapPoint* pMP = pPrev->mvpMapPoints[i];
+			if (!pMP || pMP->isBad())
+				bCreateNew = true;
+			else if (pMP->Observations() < 1)
+			{
+				bCreateNew = true;
+			}
+
+			if (bCreateNew)
+			{
+				cv::Mat x3D = pPrev->UnprojectStereo(i, Rwc, twc);
+				MapPoint* pNewMP = new MapPoint(x3D, pPrev, MAP, i);
+
+				pPrev->mvpMapPoints[i] = pNewMP;
+
+				vpTempMPs.push_back(pNewMP);
+				nPoints++;
+			}
+			else
+			{
+				nPoints++;
+			}
+
+			if (vDepthIdx[j].first > thDepth && nPoints > 100)
+				break;
+		}
+
+	}
 	
 	int Tracker::UpdateVisiblePoints(Frame* cur, std::vector<MapPoint*> vpLocalMPs, std::vector<TrackPoint*> vpLocalTPs) {
 		// Do not search map points already matched
@@ -1119,23 +1021,25 @@ namespace EdgeSLAM{
 		// Update MapPoints Statistics
 		for (int i = 0; i<cur->N; i++)
 		{
-			if (cur->mvpMapPoints[i])
+			auto pMPi = cur->mvpMapPoints[i];
+			if (pMPi)
 			{
 				if (!cur->mvbOutliers[i])
 				{
-					cur->mvpMapPoints[i]->IncreaseFound();
+					pMPi->IncreaseFound();
 					if (!bOnlyTracking)
 					{
-						if (cur->mvpMapPoints[i]->Observations()>0)
+						if (pMPi->Observations()>0)
 							nres++;
 					}
 					else
 						nres++;
 				}
-				//else {
-				//	//사람과 오브젝트 처리용
-				//	cur->mvpMapPoints[i] = nullptr;
-				//}
+				//싱글 프레임에서 임시로 생성한 포인트 제거
+				/*if (pMPi->Observations() < 1) {
+					cur->mvbOutliers[i] = false;
+					cur->mvpMapPoints[i] = nullptr;
+				}*/
 			}
 		}
 		return nres;

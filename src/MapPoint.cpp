@@ -22,6 +22,34 @@ namespace EdgeSLAM {
 		Pos.copyTo(mWorldPos);
 		mNormalVector = cv::Mat::zeros(3, 1, CV_32F);
 	}
+
+	MapPoint::MapPoint(const cv::Mat& Pos, Frame* pFrame, Map* pMap, const int& idxF) 
+		: mnFirstKFid(-1), mnFirstFrame(pFrame->mnFrameID), nObs(0), nBoxObs(0),
+		mnBALocalForKF(0), mnFuseCandidateForKF(0), mnLoopPointForKF(0), mnCorrectedByKF(0), 
+		mnLabelID(0), mnObjectID(0), mnPlaneID(0), mnPlaneCount(0),
+		mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(nullptr), 
+		mnVisible(1), mnFound(1), mbBad(false), mpObjectPoint(nullptr), 
+		mpConfidence(nullptr), mpSemanticLabel(nullptr),
+		mpReplaced(static_cast<MapPoint*>(NULL)), 
+		mpMap(pMap), mnId(++pMap->mnNextMapPointID), mnLastUpdatedTime(-1)
+	{
+		Pos.copyTo(mWorldPos);
+		cv::Mat Ow = pFrame->GetCameraCenter();
+		mNormalVector = mWorldPos - Ow;
+		mNormalVector = mNormalVector / cv::norm(mNormalVector);
+
+		cv::Mat PC = Pos - Ow;
+		const float dist = cv::norm(PC);
+		const int level = pFrame->mvKeysUn[idxF].octave;
+		const float levelScaleFactor = pFrame->mvScaleFactors[level];
+		const int nLevels = pFrame->mnScaleLevels;
+
+		mfMaxDistance = dist * levelScaleFactor;
+		mfMinDistance = mfMaxDistance / pFrame->mvScaleFactors[nLevels - 1];
+
+		pFrame->mDescriptors.row(idxF).copyTo(mDescriptor);
+	}
+
 	MapPoint::~MapPoint() {}
 
 	void MapPoint::SetWorldPos(const cv::Mat &Pos)
@@ -168,7 +196,7 @@ namespace EdgeSLAM {
 		{
 			//std::unique_lock<std::mutex> lock1(mMutexFeatures);
 			obs = mObservations.Get();
-			//mObservations.clear();
+			mObservations.Clear();
 			mbBad = true;
 			std::unique_lock<std::mutex> lock2(mMutexPos);
 			nvisible = mnVisible;

@@ -45,6 +45,7 @@ namespace EdgeSLAM {
 	{
 	public:
 		MapPoint(const cv::Mat &Pos, KeyFrame* pRefKF, Map* pMap, long long _ts);
+		MapPoint(const cv::Mat& Pos, Frame* pFrame, Map* pMap, const int& idxF);
 		//MapPoint(const cv::Mat &Pos, Map* pMap, Frame* pFrame, const int &idxF);
 		virtual ~MapPoint();
 

@@ -41,6 +41,8 @@ namespace EdgeSLAM {
 		static void GenerateLocalMapForSync(EdgeSLAM::SLAM* SLAM, EdgeSLAM::User* pUser, cv::Mat& data, int id, long long ts);
 		//static void SendDeviceTrackingData(SLAM* system, std::string userName, Frame* frame, int nInlier, int id, double ts);
 
+		static void UpdateLastFrame(Frame* pPrev, Map* MAP, const float& thDepth, const int& nLastKeyFrameId, std::vector<MapPoint*>& vpTempMPs);
+
 	private:
 		static int  UpdateVisiblePoints(Frame* cur, std::vector<MapPoint*> vpLocalMPs, std::vector<TrackPoint*> vpLocalTPs);
 		static int  UpdateFoundPoints(Frame* cur, bool bOnlyTracking = false);

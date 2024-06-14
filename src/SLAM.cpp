@@ -92,21 +92,7 @@ namespace EdgeSLAM {
 		}
 		//mpVisualizer->AddUser(GetUser(user));
 	}
-	void SLAM::ProcessContentGeneration(std::string user, int id) {
-		if (!CheckUser(user))
-			return;
-		auto pUser = GetUser(user);
-		pool->EnqueueJob(Segmentator::ProcessContentGeneration, this, pUser, id);
-	}
-	void SLAM::ProcessSegmentation(std::string user,int id) {
-		pool->EnqueueJob(Segmentator::ProcessSegmentation, pool, this, user, id);
-	}
-	void SLAM::ProcessObjectDetection(std::string user, int id) {
-		pool->EnqueueJob(Segmentator::ProcessObjectDetection, pool, this, user, id);
-	}
-	void SLAM::ProcessDepthEstimation(std::string user, int id) {
-		pool->EnqueueJob(Segmentator::ProcessDepthEstimation, pool, this, user, id);
-	}
+	
 	//////////////////Multi User and Map
 	void SLAM::CreateMap(std::string name, int nq) {
 		auto pNewMap = new Map(mpDBoWVoc);
@@ -266,6 +252,24 @@ namespace EdgeSLAM {
 		}  
 	}
 
+	void SLAM::VisualizeMatchingImage(const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid)
+	{
+		cv::Rect uRect(0, 0, src1.cols, src1.rows);
+		cv::Rect lRect(0, src1.rows, src1.cols, src1.rows);
+		cv::Mat res = cv::Mat::zeros(src1.rows * 2, src1.cols, src1.type());
+		src1.copyTo(res(uRect));
+		src2.copyTo(res(lRect));
+		cv::Point2f lpt(0, src1.rows);
+		for (auto pair : vecMatches) {
+			auto pt1 = pair.first;
+			auto pt2 = pair.second;
+			cv::line(res, pt1, pt2 + lpt, cv::Scalar(255, 0, 0), 2);
+		}
+		cv::Mat vis1 = res(uRect);
+		cv::Mat vis2 = res(lRect);
+		VisualizeImage(name, vis1, vid);
+		VisualizeImage(name, vis2, vid+1);
+	}
 	//t일 때 트래킹 출력
 	//f일 때 나머지 출력
 	//왼쪽은 시각화, 오른쪽은 기기 위치 출력하기

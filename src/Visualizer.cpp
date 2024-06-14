@@ -277,9 +277,9 @@ namespace EdgeSLAM {
 		while (true) {
 			if (bSaveMap) {
 				//auto vpUsers = GetUsers();
-				auto user = mpSystem->GetAllUsersInMap(strMapName)[0];
-				mpSystem->pool->EnqueueJob(Segmentator::ProcessPlanarModeling, mpSystem, user);
-				bSaveMap = false;
+				//auto user = mpSystem->GetAllUsersInMap(strMapName)[0];
+				//mpSystem->pool->EnqueueJob(Segmentator::ProcessPlanarModeling, mpSystem, user);
+				//bSaveMap = false;
 			}
 			
 			//////Update Visualizer 
@@ -373,7 +373,7 @@ namespace EdgeSLAM {
 
 							cv::Point2f linePt1(aaa1);
 							linePt1 += mVisMidPt;
-							cv::circle(tempVis, linePt1, 3, cv::Scalar(255, 0, 0), 1);
+							cv::circle(tempVis, linePt1, 3, cv::Scalar(0, 255, 255), 1);
 
 						}
 					}
