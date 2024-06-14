@@ -33,93 +33,113 @@ namespace EdgeSLAM {
 		mState = stat;
 	}
 
+	//리셋 조건 : 맵에 접속 1 && 키프레임수 5 이하일 때 트래킹 실패하면
+	void Map::Reset() {
+		auto devices = mMapConnectedDevices.Get();
+		for (auto pair : devices) {
+			auto d = pair.second;
+			d->mbRequestedReset = true;
+		}
+		mpKeyFrameDB->clear();
+		mnNextKeyFrameID = 0;
+		mnNextMapPointID = 0;
+
+		mspMapPoints.Clear();
+		mmpKeyFrames.Clear();
+
+		mvpKeyFrameOrigins.clear();
+		mnNextKeyFrameID = 0;
+		mnNextMapPointID = 0;
+		mlpNewMPs.clear();
+		mState = MapState::NoImages;
+
+		//기기 리셋 필요함.
+	}
+
+	void Map::AddDevice(User* _user){
+		if (!mMapConnectedDevices.Count(_user->mnId))
+			mMapConnectedDevices.Update(_user->mnId, _user);
+	}
+	void Map::RemoveDevice(int id){
+		if (mMapConnectedDevices.Count(id))
+			mMapConnectedDevices.Erase(id);
+	}
+
 	void Map::AddMapPoint(MapPoint* pMP){
-		std::unique_lock<std::mutex> lock(mMutexMPs);
-		if (!mspMapPoints.count(pMP))
-			mspMapPoints.insert(pMP);
+		if (!mspMapPoints.Count(pMP))
+			mspMapPoints.Update(pMP);
 	}
 	void Map::RemoveMapPoint(MapPoint* pMP){
-		std::unique_lock<std::mutex> lock(mMutexMPs);
-		if (mspMapPoints.count(pMP))
-			mspMapPoints.erase(pMP);
+		if (mspMapPoints.Count(pMP))
+			mspMapPoints.Erase(pMP);
 	}
 	std::vector<MapPoint*> Map::GetAllMapPoints(){
-		std::unique_lock<std::mutex> lock(mMutexMPs);
-		return std::vector<MapPoint*>(mspMapPoints.begin(), mspMapPoints.end());
+		return mspMapPoints.ConvertVector();
 	}
 	int Map::GetNumMapPoints(){
-		std::unique_lock<std::mutex> lock(mMutexMPs);
-		return mspMapPoints.size();
+		return mspMapPoints.Size();
 	}
 
 	void Map::AddKeyFrame(KeyFrame* pF){
 		int id = pF->mnId;
-		std::unique_lock<std::mutex> lock(mMutexKFs);
-		if (!mmpKeyFrames.count(id)) {
-			mmpKeyFrames[id] = pF;
-			/*pF->mnKeyFrameID = nServerKeyFrameID++;
-			mpPrevKF = mpCurrKF;
-			mpCurrKF = pF;*/
+		if (!mmpKeyFrames.Count(id)) {
+			mmpKeyFrames.Update(id, pF);
 		}
 		if (pF->mnId > mnMaxKFid)
 			mnMaxKFid = pF->mnId;
 	}
 	KeyFrame* Map::GetKeyFrame(int id) {
-		std::unique_lock<std::mutex> lock(mMutexKFs);
-		if (mmpKeyFrames.count(id))
-			return mmpKeyFrames[id];
+		if (mmpKeyFrames.Count(id))
+			return mmpKeyFrames.Get(id);
 		return nullptr;
 	}
 	void Map::RemoveKeyFrame(KeyFrame* pF){
 		int id = pF->mnId;
-		std::unique_lock<std::mutex> lock(mMutexKFs);
-		if (mmpKeyFrames.count(id))
-			mmpKeyFrames.erase(id);
+		if (mmpKeyFrames.Count(id))
+			mmpKeyFrames.Erase(id);
 	}
 	std::vector<KeyFrame*> Map::GetAllKeyFrames(){
-		std::unique_lock<std::mutex> lock(mMutexKFs);
+		auto mapKFs = mmpKeyFrames.Get();
 		std::vector<KeyFrame*> res;
-		for (auto iter = mmpKeyFrames.begin(), iend = mmpKeyFrames.end(); iter != iend; iter++)
-		{
-			auto pKF = iter->second;
+		for (auto pair : mapKFs) {
+			auto pKF = pair.second;
 			res.push_back(pKF);
 		}
 		return std::vector<KeyFrame*>(res.begin(), res.end());
 	}
 	int Map::GetNumKeyFrames(){
-		std::unique_lock<std::mutex> lock(mMutexKFs);
-		return mmpKeyFrames.size();
+		return mmpKeyFrames.Size();
 	}
 	void Map::Delete(){
-		{
-			{
-				std::unique_lock<std::mutex> lock(mMutexMPs);
-				for (auto iter = mspMapPoints.begin(), iend = mspMapPoints.end(); iter != iend; iter++) {
-					delete *iter;
-				}
-			}
-			{
-				////이 안에서 에러 있음.
-				std::unique_lock<std::mutex> lock(mMutexKFs);
-				for (auto iter = mmpKeyFrames.begin(), iend = mmpKeyFrames.end(); iter != iend; iter++)
-				{
-					auto pKF = iter->second;
-					pKF->reset_map_points();
-					delete pKF;
-				}
-			}
-			
-			mspMapPoints.clear();
-			mmpKeyFrames.clear();
+		//{
+		//	{
+		//		std::unique_lock<std::mutex> lock(mMutexMPs);
+		//		for (auto iter = mspMapPoints.begin(), iend = mspMapPoints.end(); iter != iend; iter++) {
+		//			delete *iter;
+		//		}
+		//	}
+		//	{
+		//		////이 안에서 에러 있음.
+		//		std::unique_lock<std::mutex> lock(mMutexKFs);
+		//		for (auto iter = mmpKeyFrames.begin(), iend = mmpKeyFrames.end(); iter != iend; iter++)
+		//		{
+		//			auto pKF = iter->second;
+		//			pKF->reset_map_points();
+		//			delete pKF;
+		//		}
+		//	}
+		//	
+		//	mspMapPoints.clear();
+		//	mmpKeyFrames.clear();
 
-			mvpKeyFrameOrigins.clear();
-			mnNextKeyFrameID = 0;
-			mnNextMapPointID = 0;
-			mlpNewMPs.clear();
-			mState = MapState::NoImages;
-			
-			//add variable
-		}
+		//	mvpKeyFrameOrigins.clear();
+		//	mnNextKeyFrameID = 0;
+		//	mnNextMapPointID = 0;
+		//	mlpNewMPs.clear();
+		//	mState = MapState::NoImages;
+		//	
+		//	//add variable
+		//}
 	}
 
 	void Map::InformNewBigChange()

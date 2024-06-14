@@ -36,6 +36,7 @@ namespace EdgeSLAM {
 		virtual ~User();
 	public:
 		bool mbMotionModel;
+		void Reset();
 		cv::Mat GetPosition();
 		cv::Mat GetPose();
 		void SetPose(cv::Mat T);
@@ -72,6 +73,9 @@ namespace EdgeSLAM {
 		ConcurrentMap<int, cv::Mat> MapAlignedDeviceTrajectories;
 		std::string userName;
 		std::string mapName;
+		static std::atomic<int> nNextId;
+		std::atomic<bool> mbRequestedReset;
+		int mnId;
 		int mnQuality;
 		int mnSkip;
 		int mnContentKFs;
@@ -114,9 +118,7 @@ namespace EdgeSLAM {
 		void SetVisID(int id);
 		int GetVisID();
 	private:
-		int mnVisID;
-		std::mutex mMutexVisID;
-
+		std::atomic<int> mnVisID;
 		std::mutex mMutexGyro, mMutexAcc;
 		cv::Mat Rgyro, tacc;
 

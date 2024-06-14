@@ -9,11 +9,15 @@
 #include <KalmanFilter.h>
 
 namespace EdgeSLAM {
-	User::User():mbMotionModel(false), mpRefKF(nullptr), mnVisID(0), mnUsed(0), ScaleFactor(1.0){
+
+	std::atomic<int> User::nNextId = 0;
+
+	User::User():mbMotionModel(false), mpRefKF(nullptr), mnVisID(0), mnUsed(0), ScaleFactor(1.0), mnId(++nNextId) , mbRequestedReset(false) 
+	{
 
 	}
 	User::User(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags):
-		userName(_user), mapName(_map), mState(UserState::NotEstimated),
+		userName(_user), mapName(_map), mState(UserState::NotEstimated), mnId(++nNextId), mbRequestedReset(false),
 		Rgyro(cv::Mat::eye(3, 3, CV_32FC1)), tacc(cv::Mat::zeros(3, 1, CV_32FC1)),
 		mnQuality((int)params.at<float>(11)), mnSkip((int)params.at<float>(12)), mnContentKFs((int)params.at<float>(13)),
 		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnLastKeyFrameID(-1), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1), mbMotionModel(false), mnVisID(0),
@@ -56,7 +60,7 @@ namespace EdgeSLAM {
 		//matXcam = matXcam.t();
 	}
 	User::User(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int q, int nskip, int nKFs, bool _bMapping, bool _bTracking, bool _bBaseLocalMap, bool _bCommu, bool _bimu, bool _bGBA, bool _bReset, bool _bsave, bool _bAsync):
-		userName(_user), mapName(_map), mbMapping(_bMapping), mState(UserState::NotEstimated),
+		userName(_user), mapName(_map), mbMapping(_bMapping), mState(UserState::NotEstimated), mnId(++nNextId), mbRequestedReset(false),
 		Rgyro(cv::Mat::eye(3, 3, CV_32FC1)), tacc(cv::Mat::zeros(3, 1, CV_32FC1)), mbIMU(_bimu), mbDeviceTracking(_bTracking), mbBaseLocalMap(_bBaseLocalMap), mbCommuTest(_bCommu), mbSaveTrajectory(_bsave), 
 		mnQuality(q), mnSkip(nskip),mnContentKFs(nKFs), mbAsyncTest(_bAsync), mbPlaneGBA(_bGBA), mbResetAR(_bReset), mbVOSyncTest(false),
 		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnLastKeyFrameID(-1), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1), mbMotionModel(false), mnVisID(0),
@@ -155,6 +159,51 @@ namespace EdgeSLAM {
 	}
 
 	bool mbMotionModel;
+
+	void User::Reset()
+	{
+		if (mbRequestedReset) {
+			mbRequestedReset = false;
+			SetState(UserState::NoImages);
+			SetPose(cv::Mat::eye(4, 4, CV_32FC1));
+			ImageDatas.Clear();
+			PoseDatas.Clear();
+			DepthDatas.Clear();
+			prevFrame = nullptr;
+			mpRefKF = nullptr;
+
+			mSetLocalKeyFrames.Clear();
+			mvDeviceTimeStamps.Clear();
+			mvDeviceTrajectories.Clear();
+
+			mapKeyPoints.Clear();
+			KeyFrames.Clear();
+			QueueNotiMsg.Clear();
+
+			mapObjectTrackingResult.Clear();
+
+			mapLastSyncedMPs.Clear();
+			mapLastSyncedVOs.Clear();
+			mapLastSendedMPs.Clear();
+			mapLastSendedVOs.Clear();
+
+			//mnUsed = 0;
+			mnLastKeyFrameID = -1;
+			mnPrevFrameID = -1;
+			mnCurrFrameID = -1;
+			mnLastRelocFrameId = -1;
+
+			mnLastSendedTime = 0;
+
+			mnDebugTrack = 0;
+			mnDebugSeg = 0;
+			mnDebugLabel = 0;
+			mnDebugPlane = 0;
+
+			mbNewKF = false;
+		}
+	}
+
 	cv::Mat User::GetPosition() {
 		return mpCamPose->GetCenter();
 	}
@@ -217,11 +266,9 @@ namespace EdgeSLAM {
 		mState = stat;
 	}
 	void User::SetVisID(int id){
-		std::unique_lock<std::mutex> lock(mMutexVisID);
 		mnVisID = id;
 	}
 	int User::GetVisID(){
-		std::unique_lock<std::mutex> lock(mMutexVisID);
 		return mnVisID;
 	}
 }

@@ -80,15 +80,25 @@ namespace EdgeSLAM {
 	void SLAM::InitVisualizer(std::string user, std::string name, int w, int h) {
 		/*if (bVis)
 			return;*/
+		if (w < 1 || h < 1 || w > 10000 || h > 10000)
+			return;
 		auto pMap = GetMap(name);
-		if (!pMap->mbVisualized) {
+		std::cout << "fine map " << pMap << std::endl;
+		if (pMap && !pMap->mbVisualized) {
+			std::cout << "Create Map Visualizer :: START" << std::endl;
 			pMap->mpVisualizer = new Visualizer(this);
+			std::cout << "1 = " <<w<<" "<<h << std::endl;
 			pMap->mpVisualizer->Init(w, h);
+			std::cout << "2" << std::endl;
 			//mptVisualizer = new std::thread(&EdgeSLAM::Visualizer::Run, mpVisualizer);
 			new std::thread(&EdgeSLAM::Visualizer::Run, pMap->mpVisualizer);
-			pMap->mpVisualizer->SetMap(GetMap(name));
+			std::cout << "3" << std::endl;
+			pMap->mpVisualizer->SetMap(pMap);
+			std::cout << "4" << std::endl;
 			pMap->mpVisualizer->strMapName = name;
+			std::cout << "5" << std::endl;
 			pMap->mbVisualized = true;
+			std::cout << "Create Map Visualizer :: END" << std::endl;
 		}
 		//mpVisualizer->AddUser(GetUser(user));
 	}
@@ -102,6 +112,7 @@ namespace EdgeSLAM {
 	void SLAM::CreateUser(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags) {
 		auto pNewUser = new User(_user, _map, params, vbFlags);
 		pNewUser->mpMap = GetMap(_map);
+		pNewUser->mpMap->AddDevice(pNewUser);
 		AddUser(_user, pNewUser);
 	}
 	void SLAM::CreateUser(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int quality, int nskip, int nkfs, bool _b, bool _bTracking, bool _bBaseLocalMap, bool _bCommu, bool _bimu, bool _bGBA, bool _bReset, bool _bsave, bool _basync){
@@ -209,6 +220,7 @@ namespace EdgeSLAM {
 					continue;
 				}
 				Users.Erase(id);
+				user->mpMap->RemoveDevice(user->mnId);
 				delete user;
 				bDelete = true;
 				std::cout << "Remove user = " << id << std::endl;

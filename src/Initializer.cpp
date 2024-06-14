@@ -17,7 +17,11 @@ namespace EdgeSLAM {
 	Initializer::~Initializer() {}
 	void Initializer::Reset(){
 		mpRef = nullptr;
-		//stack clear
+		mpInitKeyFrame1 = nullptr;
+		mpInitKeyFrame2 = nullptr;
+		while (!mFrameStack.empty()) {
+			mFrameStack.pop();
+		}
 	}
 	void Initializer::Init(Frame* pRef){
 		mpRef = pRef;

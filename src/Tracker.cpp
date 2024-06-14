@@ -499,8 +499,10 @@ namespace EdgeSLAM{
 		if (id < pUser->mnPrevFrameID)
 			return;
 		pUser->mnUsed++;
-		pUser->mnDebugTrack++;
 		pUser->mbProgress = true;
+		pUser->Reset();
+		pUser->mnDebugTrack++;
+		
 		auto cam = pUser->mpCamera;
 		auto map = pUser->mpMap;
 		
@@ -621,6 +623,14 @@ namespace EdgeSLAM{
 				nInliers = 0;
 				cv::Mat Rt = cv::Mat::eye(4, 4, CV_32FC1);
 				frame->SetPose(Rt);
+
+				//¸Ê »óÅÂ Ã¼Å©
+				auto MAP = pUser->mpMap;
+				if (MAP->GetNumKeyFrames() < 5) {
+					std::cout << "MAP RESET~~~~" << std::endl;
+					system->mpInitializer->Reset();
+					MAP->Reset();
+				}
 			}
 			if (bTrack)
 				trackState = UserState::Success;

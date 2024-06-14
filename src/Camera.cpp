@@ -56,7 +56,7 @@ namespace EdgeSLAM {
 		mfGridElementWidthInv = static_cast<float>(mnGridCols) / (u_max - u_min);
 		mfGridElementHeightInv = static_cast<float>(mnGridRows) / (v_max - v_min);
 
-		initUndistortRectifyMap(K, D, cv::Mat(), Knew, cv::Size(mnWidth, mnHeight), CV_32FC1, map1, map2);
+		initUndistortRectifyMap(K, D, cv::Mat(), Knew,   cv::Size(mnWidth, mnHeight), CV_32FC1, map1, map2);
 
 		mCamSensor = (BaseSLAM::CameraSensor)params.at<float>(17);
 		mImuSensor= (BaseSLAM::IMUSensor)params.at<float>(18);

@@ -11,6 +11,7 @@
 #include <LoopClosingTypes.h>
 #include <ConcurrentVariable.h>
 #include <ConcurrentMap.h>
+#include <ConcurrentSet.h>
 
 namespace EdgeSLAM {
 	
@@ -34,6 +35,7 @@ namespace EdgeSLAM {
 		virtual ~Map();
 
 	public:
+		void Reset();
 		void AddMapPoint(MapPoint* pMP);
 		void RemoveMapPoint(MapPoint* pMP);
 		std::vector<MapPoint*> GetAllMapPoints();
@@ -49,6 +51,9 @@ namespace EdgeSLAM {
 		void InformNewBigChange();
 		int GetLastBigChangeIdx();
 
+		void AddDevice(User* _user);
+		void RemoveDevice(int id);
+
 	public:
 		std::atomic<bool> mbVisualized;
 		Visualizer* mpVisualizer;
@@ -57,6 +62,7 @@ namespace EdgeSLAM {
 		bool mbAbortBA;
 		std::atomic<int> mnNextKeyFrameID, mnNextMapPointID, mnMaxKFid, mnBigChangeIdx;
 		KeyFrameDB* mpKeyFrameDB;
+		ConcurrentMap<int, User*> mMapConnectedDevices;
 		
 	public:
 		////Local Mapper thread
@@ -111,12 +117,8 @@ namespace EdgeSLAM {
 		////Loop Closing
 
 	private:
-		std::mutex mMutexMPs, mMutexKFs, mMutexLocalMap;
-		std::set<MapPoint*> mspMapPoints;
-		std::map<int, KeyFrame*> mmpKeyFrames;
-		LocalMap* mpLocalMap;
-		////local map??
-	
+		ConcurrentSet<MapPoint*> mspMapPoints;
+		ConcurrentMap<int, KeyFrame*> mmpKeyFrames;
 	public:
 		MapState GetState();
 		void SetState(MapState stat);
