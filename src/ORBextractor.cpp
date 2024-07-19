@@ -759,7 +759,7 @@ namespace EdgeSLAM
 		return vResultKeys;
 	}
 
-	void ORBextractor::ComputeKeyPointsOctTree(std::vector<cv::Mat> vImagePyramid, vector<vector<KeyPoint> >& allKeypoints)
+	void ORBextractor::ComputeKeyPointsOctTree(const std::vector<cv::Mat>& vImagePyramid, vector<vector<KeyPoint> >& allKeypoints)
 	{
 		allKeypoints.resize(nlevels);
 

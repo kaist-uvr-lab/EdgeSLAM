@@ -1169,7 +1169,7 @@ namespace EdgeSLAM {
 			//cv::resize(mOutputImage, tempVisImage, mOutputImage.size()/2);
 			cv::resize(mOutputImage, tempVisImage, cv::Size(mOutputImage.cols*0.75, mOutputImage.rows*0.75));
 			imshow(strWindowName, tempVisImage);
-			auto key = cv::waitKey(500);
+			auto key = cv::waitKey(10);
 			if (key == '1') {
 				std::cout << "1" << std::endl;
 			}

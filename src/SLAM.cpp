@@ -115,11 +115,6 @@ namespace EdgeSLAM {
 		pNewUser->mpMap->AddDevice(pNewUser);
 		AddUser(_user, pNewUser);
 	}
-	void SLAM::CreateUser(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int quality, int nskip, int nkfs, bool _b, bool _bTracking, bool _bBaseLocalMap, bool _bCommu, bool _bimu, bool _bGBA, bool _bReset, bool _bsave, bool _basync){
-		auto pNewUser = new User(_user, _map, _w, _h, _fx, _fy, _cx, _cy, _d1, _d2, _d3, _d4, _d5, quality, nskip, nkfs, _b, _bTracking, _bBaseLocalMap, _bCommu, _bimu, _bGBA, _bReset, _bsave, _basync);
-		pNewUser->mpMap = GetMap(_map);
-		AddUser(_user, pNewUser);
-	}
 
 	bool SLAM::CheckMap(std::string str){
 		return Maps.Count(str) > 0;
@@ -216,6 +211,7 @@ namespace EdgeSLAM {
 						std::cout << "AR status = " << user->mnDebugAR << std::endl;
 						std::cout << "Label status = " << user->mnDebugLabel << std::endl;
 						std::cout << "Plane status = " << user->mnDebugPlane << std::endl;
+						break;
 					}
 					continue;
 				}
@@ -264,18 +260,18 @@ namespace EdgeSLAM {
 		}  
 	}
 
-	void SLAM::VisualizeMatchingImage(const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid)
+	void SLAM::VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid)
 	{
 		cv::Rect uRect(0, 0, src1.cols, src1.rows);
 		cv::Rect lRect(0, src1.rows, src1.cols, src1.rows);
-		cv::Mat res = cv::Mat::zeros(src1.rows * 2, src1.cols, src1.type());
+		res = cv::Mat::zeros(src1.rows * 2, src1.cols, src1.type());
 		src1.copyTo(res(uRect));
 		src2.copyTo(res(lRect));
 		cv::Point2f lpt(0, src1.rows);
 		for (auto pair : vecMatches) {
 			auto pt1 = pair.first;
 			auto pt2 = pair.second;
-			cv::line(res, pt1, pt2 + lpt, cv::Scalar(255, 0, 0), 2);
+			cv::line(res, pt1, pt2 + lpt, cv::Scalar(255, 255, 0), 2);
 		}
 		cv::Mat vis1 = res(uRect);
 		cv::Mat vis2 = res(lRect);

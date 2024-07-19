@@ -59,7 +59,6 @@ namespace EdgeSLAM {
 	public:
 		void CreateMap(std::string name, int nq);
 		void CreateUser(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags);
-		void CreateUser(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int quality, int nskip, int nkfs, bool _b, bool _bTracking = false, bool _bBaseLocalMap = false, bool _bCommu = false, bool _bIMU = false, bool _bGBA = false, bool _bReset = false, bool _bsave = false, bool _basync = false);
 		bool CheckMap(std::string str);
 		bool CheckUser(std::string str);
 		int  CountUser();
@@ -73,7 +72,7 @@ namespace EdgeSLAM {
 		Map* GetMap(std::string name);
 		void RemoveMap(std::string name);
 
-		void VisualizeMatchingImage(const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid);
+		void VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid);
 		void RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data);
 		void VisualizeImage(std::string mapName, cv::Mat src, int vid);
 

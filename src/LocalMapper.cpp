@@ -304,7 +304,7 @@ namespace EdgeSLAM {
 			sort(vDepthIdx.begin(), vDepthIdx.end());
 			int idx = (vDepthIdx.size() - 1) / 2;
 			float medianDepth = vDepthIdx[idx].first * th;
-			std::cout << "median depth = " << vDepthIdx[idx].first << " " << th << " " << medianDepth << std::endl;
+			//std::cout << "median depth = " << vDepthIdx[idx].first << " " << th << " " << medianDepth << std::endl;
 			cv::Mat mat;
 
 			cv::Mat Rwc = targetKF->GetRotation().t();
@@ -709,7 +709,7 @@ namespace EdgeSLAM {
 			if (pMPi->Observations() > 1)
 				ntest2++;
 		}
-		std::cout << "new depth mp test err = " <<targetKF->mnId<<" = " << Na << " , " << nFused << "==" << ntest << " " << ntest2 << " " << spNewDepthMPs.size() << std::endl;
+		//std::cout << "new depth mp test err = " <<targetKF->mnId<<" = " << Na << " , " << nFused << "==" << ntest << " " << ntest2 << " " << spNewDepthMPs.size() << std::endl;
 		// Update connections in covisibility graph
 		targetKF->UpdateConnections();
 	}

@@ -131,7 +131,7 @@ namespace EdgeSLAM {
 		cv::Mat P = pMP->GetWorldPos();
 		cv::Mat Rw = mpCamPose->GetRotation();
 		cv::Mat tw = mpCamPose->GetTranslation();
-		cv::Mat Ow = mpCamPose->GetCenter();
+		cv::Mat Ow = mpCamPose->GetCameraCenter();
 
 		// 3D in camera coordinates
 		const cv::Mat Pc = Rw*P + tw;
@@ -185,7 +185,7 @@ namespace EdgeSLAM {
 
 		cv::Mat Rw = mpCamPose->GetRotation();
 		cv::Mat tw = mpCamPose->GetTranslation();
-		cv::Mat Ow = mpCamPose->GetCenter();
+		cv::Mat Ow = mpCamPose->GetCameraCenter();
 
 		// 3D in camera coordinates
 		const cv::Mat Pc = Rw*P + tw;
@@ -289,7 +289,7 @@ namespace EdgeSLAM {
 		return mpCamPose->GetInversePose();
 	}
 	cv::Mat Frame::GetCameraCenter(){
-		return mpCamPose->GetCenter();
+		return mpCamPose->GetCameraCenter();
 	}
 	cv::Mat Frame::GetRotation(){
 		return mpCamPose->GetRotation();

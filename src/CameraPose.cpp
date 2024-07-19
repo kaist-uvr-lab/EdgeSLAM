@@ -1,15 +1,16 @@
 #include <CameraPose.h>
 
 namespace EdgeSLAM {
-	CameraPose::CameraPose(){
-		SetPose(cv::Mat::eye(4, 4, CV_32FC1));
+	CameraPose::CameraPose() : BaseSLAM::AbstractPose()
+	{
+		//SetPose(cv::Mat::eye(4, 4, CV_32FC1));
 	}
-	CameraPose::CameraPose(cv::Mat T){
-		SetPose(T);
+	CameraPose::CameraPose(cv::Mat T) : BaseSLAM::AbstractPose(T){
+		//SetPose(T);
 	}
 	CameraPose::~CameraPose(){}
 
-	void CameraPose::SetPose(cv::Mat T){
+	/*void CameraPose::SetPose(cv::Mat T){
 		std::unique_lock<std::mutex> lock(mMutexPose);
 		Tcw = T.clone();
 		Rcw = Tcw.rowRange(0, 3).colRange(0, 3);
@@ -45,5 +46,5 @@ namespace EdgeSLAM {
 	cv::Mat CameraPose::GetTranslation(){
 		std::unique_lock<std::mutex> lock(mMutexPose);
 		return tcw.clone();
-	}
+	}*/
 }

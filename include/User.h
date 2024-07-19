@@ -12,13 +12,18 @@
 #include <NotificationMessage.h>
 #include <KalmanFilter.h>
 
+#include <BaseDevice.h>
+
+namespace BaseSLAM {
+	class BaseMotionModel;
+}
+
 namespace EdgeSLAM {
 
 	enum class UserState {
 		NoImages, NotEstimated, Success, Failed
 	};
 	
-	class MotionModel;
 	class Frame;
 	class KeyFrame;
 	class ObjectFrame;
@@ -28,10 +33,9 @@ namespace EdgeSLAM {
 	class MapPoint;
 	class ObjectTrackingResult;
 
-	class User {
+	class User : public BaseSLAM::BaseDevice {
 	public:
 		User();
-		User(std::string _user, std::string _map, int _w, int _h, float _fx, float _fy, float _cx, float _cy, float _d1, float _d2, float _d3, float _d4, float _d5, int q, int nskip, int nKFs, bool _bMapping, bool bDeviceTracking = false, bool bBaseLocalMap = false, bool bCommuTest = false, bool bimu = false, bool bGBA = false, bool bReset = false, bool bsave = false, bool bAsync = false);
 		User(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags);
 		virtual ~User();
 	public:
@@ -84,6 +88,7 @@ namespace EdgeSLAM {
 		CameraPose* mpCamPose;
 		CameraPose* mpDevicePose;
 		bool mbMapping, mbPLPOpt, mbIMU, mbDeviceTracking, mbBaseLocalMap, mbCommuTest, mbVOSyncTest, mbSaveTrajectory, mbAsyncTest, mbPlaneGBA, mbResetAR;
+		bool mbSave;
 
 		Frame* prevFrame;
 		std::vector<cv::Mat> vecTrajectories;
@@ -110,7 +115,7 @@ namespace EdgeSLAM {
 		void SetState(UserState stat);
 		KalmanFilter* mpKalmanFilter;
 	private:
-		MotionModel* mpMotionModel;
+		BaseSLAM::BaseMotionModel* mpMotionModel;
 		UserState mState;
 		std::mutex mMutexState;
 /////Visual ID

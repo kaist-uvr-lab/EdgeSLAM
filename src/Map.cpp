@@ -373,7 +373,7 @@ namespace EdgeSLAM {
 	void LocalCovisibilityMap::UpdateLocalMap(User* user, Frame* f) {
 		UpdateLocalKeyFrames(user, f, mvpLocalKFs);
 		UpdateLocalMapPoitns(f, mvpLocalKFs, mvpLocalMPs, mvpLocalTPs);
-		std::cout << "local map = " << mvpLocalKFs.size() << " " << mvpLocalMPs.size() << std::endl;
+		//std::cout << "local map = " << mvpLocalKFs.size() << " " << mvpLocalMPs.size() << std::endl;
 	}
 	void LocalCovisibilityMap::UpdateLocalKeyFrames(User* user, Frame* f, std::vector<KeyFrame*>& vpLocalKFs) {
 		// Each map point vote for the keyframes in which it has been observed

@@ -93,7 +93,7 @@ namespace EdgeSLAM
 	protected:
 
 		void ComputePyramid(cv::Mat image, std::vector<cv::Mat>& vImagePyramid);
-		void ComputeKeyPointsOctTree(std::vector<cv::Mat> vImagePyramid, std::vector<std::vector<cv::KeyPoint> >& allKeypoints);
+		void ComputeKeyPointsOctTree(const std::vector<cv::Mat>& vImagePyramid, std::vector<std::vector<cv::KeyPoint> >& allKeypoints);
 		std::vector<cv::KeyPoint> DistributeOctTree(const std::vector<cv::KeyPoint>& vToDistributeKeys, const int &minX,
 			const int &maxX, const int &minY, const int &maxY, const int &nFeatures, const int &level);
 

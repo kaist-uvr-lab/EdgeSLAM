@@ -590,7 +590,6 @@ namespace EdgeSLAM{
 					prevFrame->check_replaced_map_points();
 
 					//UpdateLastFrame(prevFrame, pUser->mpMap, prevFrame->mThDepth, pUser->mnLastKeyFrameID, vpTempMPs);
-
 					cv::Mat Tpredict;
 					if (pUser->mbIMU) {
 						auto Rgyro = pUser->GetGyro();
@@ -602,13 +601,19 @@ namespace EdgeSLAM{
 						Tpredict = pUser->PredictPose();
 					}
 					frame->SetPose(Tpredict);
+					frame->reset_map_points();
+					/*if (pUser->mpRefKF) {
+						std::vector<std::pair<int, int>> vecRes;
+						system->mpLocalMapper->CreateNewMapPointsWithPlane(system, pUser->mapName, pUser->mpMap, pUser->mpRefKF, 0, 2.5);
+						SearchPoints::SearchKeyByPlane(pUser->mpRefKF, frame, vecRes);
+					}*/
 					bTrack = Tracker::TrackWithPrevFrame(prevFrame, frame, system->mpFeatureTracker->max_descriptor_distance, system->mpFeatureTracker->min_descriptor_distance);
 				}
 			}
 			
 			if (bTrack) {
 				nInliers = Tracker::TrackWithLocalMap(pLocalMap, pUser, frame, system->mpFeatureTracker->max_descriptor_distance, system->mpFeatureTracker->min_descriptor_distance);
-				if (frame->mnFrameID < pUser->mnLastRelocFrameId + 30 && nInliers < 50) {
+				if (frame->mnFrameID < pUser->mnLastRelocFrameId + pUser->mpCamera->mnMaxFrame && nInliers < 50) {
 					bTrack = false;
 				}
 				else if (nInliers < 30) {
@@ -635,7 +640,7 @@ namespace EdgeSLAM{
 			if (bTrack)
 				trackState = UserState::Success;
 			if (frame->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
-				std::cout << "tracking = " <<frame->mnFrameID<<" = " << bTrack << std::endl;
+				//std::cout << "tracking = " <<frame->mnFrameID<<" = " << bTrack << std::endl;
 			}
 			cv::Mat T = frame->GetPose().clone();
 		}
@@ -665,7 +670,7 @@ namespace EdgeSLAM{
 			pUser->MapServerTrajectories.Update(id, T.inv());
 			//check keyframe
 			if (pUser->mbMapping && pUser->mpRefKF) {
-				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load())) {
+				if (Tracker::NeedNewKeyFrame(map, system->mpLocalMapper, frame, pUser->mpRefKF, nInliers, pUser->mnLastKeyFrameID.load(), pUser->mnLastRelocFrameId.load(), false, pUser->mpCamera->mnMaxFrame, pUser->mpCamera->mnMinFrame)) {
 					Tracker::CreateNewKeyFrame(pool, system, map, system->mpLocalMapper, frame, pUser);
 				}
 			}
@@ -691,7 +696,7 @@ namespace EdgeSLAM{
 	}
 	
 	bool Tracker::TrackWithPrevFrame(Frame* prev, Frame* cur, float thMaxDesc, float thMinDesc){
-		cur->reset_map_points();
+		//cur->reset_map_points();
 
 		int res =SearchPoints::SearchFrameByProjection(prev, cur, thMaxDesc, thMinDesc);
 		if (res < 20) {
@@ -704,7 +709,7 @@ namespace EdgeSLAM{
 		}
 		int nopt = Optimizer::PoseOptimization(cur);
 		if (prev->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
-			std::cout << "prev match = " <<cur->mnFrameID<< " = " << res << " " << nopt << std::endl;
+			//std::cout << "prev match = " <<cur->mnFrameID<< " = " << res << " " << nopt << std::endl;
 		}
 		/*if(res - nopt > 50)
 		std::cout <<"prev optimization =" << res-nopt << " " << nopt << std::endl;*/
@@ -718,10 +723,10 @@ namespace EdgeSLAM{
 	int Tracker::TrackWithLocalMap(LocalMap* pLocalMap, User* user, Frame* cur, float thMaxDesc, float thMinDesc){
 		
 		pLocalMap->UpdateLocalMap(user, cur);
-		std::cout << "a" << std::endl;
+		
 		//update visible
 		int nMatch = Tracker::UpdateVisiblePoints(cur, pLocalMap->mvpLocalMPs, pLocalMap->mvpLocalTPs);
-		std::cout << "b , " <<nMatch<<" = "<< pLocalMap->mvpLocalMPs.size() << std::endl;
+		
 		if (nMatch > 0) {
 			float thRadius = 1.0;
 			if (user->mpCamera->mCamSensor == BaseSLAM::CameraSensor::RGBD)
@@ -736,7 +741,7 @@ namespace EdgeSLAM{
 			////user update
 
 			if (cur->mpCamera->mCamSensor == BaseSLAM::CameraSensor::STEREO) {
-				std::cout << "local map match = " <<cur->mnFrameID <<" = " << nmatch << " " << nopt << " : " << pLocalMap->mvpLocalMPs.size() << std::endl;
+				//std::cout << "local map match = " <<cur->mnFrameID <<" = " << nmatch << " " << nopt << " : " << pLocalMap->mvpLocalMPs.size() << std::endl;
 			}
 
 			auto setPrevKFs = user->mSetLocalKeyFrames.Get();

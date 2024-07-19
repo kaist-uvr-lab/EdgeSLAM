@@ -635,7 +635,7 @@ namespace EdgeSLAM {
 		return mpCamPose->GetInversePose();
 	}
 	cv::Mat KeyFrame::GetCameraCenter() {
-		return mpCamPose->GetCenter();
+		return mpCamPose->GetCameraCenter();
 	}
 	cv::Mat KeyFrame::GetRotation() {
 		return mpCamPose->GetRotation();
