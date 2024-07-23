@@ -14,13 +14,14 @@ namespace EdgeSLAM {
 	class MapPoint;
 	class Sim3Solver {
 	public:
-		Sim3Solver(KeyFrame* pKF1, KeyFrame* pKF2, const std::vector<MapPoint*> &vpMatched12, const bool bFixScale = true);
+		Sim3Solver(KeyFrame* pKF1, KeyFrame* pKF2, const std::vector<MapPoint*> &vpMatched12, const bool bFixScale = true, const std::vector<KeyFrame*> vpKeyFrameMatchedMP = std::vector<KeyFrame*>());
 		virtual ~Sim3Solver();
 
 	public:
 		void SetRansacParameters(double probability = 0.99, int minInliers = 6, int maxIterations = 300);
 		cv::Mat find(std::vector<bool> &vbInliers12, int &nInliers);
 		cv::Mat iterate(int nIterations, bool &bNoMore, std::vector<bool> &vbInliers, int &nInliers);
+		cv::Mat iterate(int nIterations, bool& bNoMore, std::vector<bool>& vbInliers, int& nInliers, bool& bConverge);
 		cv::Mat GetEstimatedRotation();
 		cv::Mat GetEstimatedTranslation();
 		float GetEstimatedScale();

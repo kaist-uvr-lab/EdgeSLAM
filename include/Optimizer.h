@@ -35,6 +35,9 @@ namespace EdgeSLAM {
 		void static LocalBundleAdjustment(KeyFrame* pKF, bool *pbStopFlag, Map *pMap, long long ts);
 		int static PoseOptimization(Frame* pFrame);
 
+		void static LocalBundleAdjustment(KeyFrame* pMainKF, std::vector<KeyFrame*> vpAdjustKF, std::vector<KeyFrame*> vpFixedKF, bool* pbStopFlag, long long ts);
+
+
 		int static OptimizeSim3(KeyFrame* pKF1, KeyFrame* pKF2, std::vector<MapPoint *> &vpMatches1,
 			BaseSLAM::Optimization::Sim3 &g2oS12, const float th2, const bool bFixScale);
 		void static OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* pCurKF,

@@ -1,10 +1,12 @@
 #include <SLAM.h>
 #include <Map.h>
+#include <MapManager.h>
 #include <User.h>
 #include <Initializer.h>
 #include <Tracker.h>
 #include <LocalMapper.h>
 #include <LoopCloser.h>
+#include <LoopCloserV3.h>
 #include <FeatureTracker.h>
 #include <Frame.h>
 #include <KeyFrame.h>
@@ -16,6 +18,7 @@
 #include <Converter.h>
 #include <io.h>
 #include <direct.h>
+#include <KeyFrameDB.h>
 
 namespace EdgeSLAM {
 
@@ -48,6 +51,9 @@ namespace EdgeSLAM {
 		mpFeatureTracker = new FlannFeatureTracker(1500);
 		mpLocalMapper = new LocalMapper();
 		mpLoopCloser = new LoopCloser();
+		mpLoopCloserV3 = new LoopCloserV3();
+		mpKeyFrameDB = new KeyFrameDB(mpDBoWVoc);
+		mpMapManager = new MapManager(mpKeyFrameDB, mpDBoWVoc);
 		//mpVisualizer = new Visualizer(this);
 
 		//set method
@@ -105,14 +111,17 @@ namespace EdgeSLAM {
 	
 	//////////////////Multi User and Map
 	void SLAM::CreateMap(std::string name, int nq) {
-		auto pNewMap = new Map(mpDBoWVoc);
+		auto pNewMap = mpMapManager->CreateNewMap();
+		//auto pNewMap = new Map(mpKeyFrameDB, mpDBoWVoc);
 		AddMap(name, pNewMap);
 		MapQuality.Update(name, nq);
 	}
+
 	void SLAM::CreateUser(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags) {
 		auto pNewUser = new User(_user, _map, params, vbFlags);
-		pNewUser->mpMap = GetMap(_map);
-		pNewUser->mpMap->AddDevice(pNewUser);
+
+		pNewUser->SetMap(GetMap(_map));
+		pNewUser->GetMap()->AddDevice(pNewUser);
 		AddUser(_user, pNewUser);
 	}
 
@@ -216,7 +225,7 @@ namespace EdgeSLAM {
 					continue;
 				}
 				Users.Erase(id);
-				user->mpMap->RemoveDevice(user->mnId);
+				user->GetMap()->RemoveDevice(user);
 				delete user;
 				bDelete = true;
 				std::cout << "Remove user = " << id << std::endl;

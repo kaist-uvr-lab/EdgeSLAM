@@ -20,8 +20,11 @@ namespace EdgeSLAM {
 	class FeatureTracker;
 	class LocalMapper;
 	class LoopCloser;
+	class LoopCloserV3;
 	class User;
 	class Map;
+	class MapManager;
+	class KeyFrameDB;
 	class Visualizer;
 
 	class MapPoint;
@@ -47,7 +50,10 @@ namespace EdgeSLAM {
 		Tracker* mpTracker;
 		LocalMapper* mpLocalMapper;
 		LoopCloser* mpLoopCloser;
+		LoopCloserV3* mpLoopCloserV3;
+		MapManager* mpMapManager;
 		FeatureTracker* mpFeatureTracker;
+		KeyFrameDB* mpKeyFrameDB;
 		//Visualizer* mpVisualizer;
 		DBoW3::Vocabulary* mpDBoWVoc;
 		//ORBVocabulary* mpDBoWVoc;

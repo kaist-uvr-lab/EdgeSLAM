@@ -170,6 +170,15 @@ namespace EdgeSLAM {
 		}
 	}
 
+	Map* User::GetMap() {
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		return mpMap;
+	}
+	void User::SetMap(Map* pMap) {
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		mpMap = pMap;
+	}
+
 	cv::Mat User::GetPosition() {
 		return mpCamPose->GetCameraCenter();
 	}

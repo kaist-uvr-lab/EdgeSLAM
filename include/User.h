@@ -67,6 +67,9 @@ namespace EdgeSLAM {
 
 		cv::Mat GetDevicePose();
 		void SetDevicePose(cv::Mat T);
+		
+		Map* GetMap();
+		void SetMap(Map* pMap);
 		////////////////
 		////좌표계 결합용
 
@@ -83,7 +86,7 @@ namespace EdgeSLAM {
 		int mnQuality;
 		int mnSkip;
 		int mnContentKFs;
-		Map* mpMap;
+		
 		Camera* mpCamera;
 		CameraPose* mpCamPose;
 		CameraPose* mpDevicePose;
@@ -118,6 +121,9 @@ namespace EdgeSLAM {
 		BaseSLAM::BaseMotionModel* mpMotionModel;
 		UserState mState;
 		std::mutex mMutexState;
+	protected:
+		Map* mpMap;
+		std::mutex mMutexMap;
 /////Visual ID
 	public:
 		void SetVisID(int id);

@@ -42,7 +42,7 @@ namespace EdgeSLAM {
 		BundleAdjustment(vpKFs, vpMP, nIterations, pbStopFlag, nLoopKF, bRobust);
 	}
 
-	void Optimizer::BundleAdjustment(const std::vector<KeyFrame *> &vpKFs, const std::vector<MapPoint *> &vpMP,
+	void Optimizer::BundleAdjustment(const std::vector<KeyFrame*>& vpKFs, const std::vector<MapPoint*>& vpMP,
 		int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust)
 	{
 		std::vector<bool> vbNotIncludedMP;
@@ -51,7 +51,7 @@ namespace EdgeSLAM {
 		g2o::SparseOptimizer optimizer;
 		//g2o::BlockSolver_6_3::LinearSolverType * linearSolver = linearSolver = new g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>();
 		//g2o::BlockSolver_6_3 * solver_ptr = new g2o::BlockSolver_6_3(linearSolver);
-		
+
 		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
 		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
 		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
@@ -63,7 +63,7 @@ namespace EdgeSLAM {
 		long unsigned int maxKFid = 0;
 
 		// Set KeyFrame vertices
-		for (size_t i = 0; i<vpKFs.size(); i++)
+		for (size_t i = 0; i < vpKFs.size(); i++)
 		{
 			KeyFrame* pKF = vpKFs[i];
 			if (pKF->isBad())
@@ -73,7 +73,7 @@ namespace EdgeSLAM {
 			vSE3->setId(pKF->mnId);
 			vSE3->setFixed(pKF->mnId == 0);
 			optimizer.addVertex(vSE3);
-			if (pKF->mnId>maxKFid)
+			if (pKF->mnId > maxKFid)
 				maxKFid = pKF->mnId;
 		}
 
@@ -81,7 +81,7 @@ namespace EdgeSLAM {
 		const float thHuber3D = sqrt(7.815);
 
 		// Set MapPoint vertices
-		for (size_t i = 0; i<vpMP.size(); i++)
+		for (size_t i = 0; i < vpMP.size(); i++)
 		{
 			MapPoint* pMP = vpMP[i];
 			if (pMP->isBad())
@@ -101,12 +101,12 @@ namespace EdgeSLAM {
 			{
 
 				KeyFrame* pKF = mit->first;
-				if (pKF->isBad() || pKF->mnId>maxKFid)
+				if (pKF->isBad() || pKF->mnId > maxKFid)
 					continue;
 
 				nEdges++;
 
-				const cv::KeyPoint &kpUn = pKF->mvKeysUn[mit->second];
+				const cv::KeyPoint& kpUn = pKF->mvKeysUn[mit->second];
 
 				if (pKF->mvuRight[mit->second] < 0) {
 					Eigen::Matrix<double, 2, 1> obs;
@@ -116,7 +116,7 @@ namespace EdgeSLAM {
 
 					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
 					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-					
+
 					e->setMeasurement(obs);
 					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
 					e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
@@ -132,7 +132,7 @@ namespace EdgeSLAM {
 					e->fy_ = pKF->fy;
 					e->cx_ = pKF->cx;
 					e->cy_ = pKF->cy;
-					 
+
 					optimizer.addEdge(e);
 				}
 				else {
@@ -143,7 +143,7 @@ namespace EdgeSLAM {
 
 					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
 					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-					
+
 					e->setMeasurement(obs);
 					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
 					e->setInformation(Eigen::Matrix3d::Identity() * invSigma2);
@@ -182,7 +182,7 @@ namespace EdgeSLAM {
 		// Recover optimized data
 
 		//Keyframes
-		for (size_t i = 0; i<vpKFs.size(); i++)
+		for (size_t i = 0; i < vpKFs.size(); i++)
 		{
 			KeyFrame* pKF = vpKFs[i];
 			if (pKF->isBad())
@@ -202,10 +202,10 @@ namespace EdgeSLAM {
 		}
 
 		//Points
-		for (size_t i = 0; i<vpMP.size(); i++)
+		for (size_t i = 0; i < vpMP.size(); i++)
 		{
 			if (vbNotIncludedMP[i])
-				continue; 
+				continue;
 
 			MapPoint* pMP = vpMP[i];
 
@@ -227,11 +227,11 @@ namespace EdgeSLAM {
 		}
 
 	}
-	
-	int Optimizer::PoseOptimization(Frame *pFrame)
+
+	int Optimizer::PoseOptimization(Frame* pFrame)
 	{
 		g2o::SparseOptimizer optimizer;
-		g2o::BlockSolver_6_3::LinearSolverType * linearSolver;
+		g2o::BlockSolver_6_3::LinearSolverType* linearSolver;
 
 		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
 		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
@@ -254,7 +254,7 @@ namespace EdgeSLAM {
 		std::vector<size_t> vnIndexEdgeMono;
 		vpEdgesMono.reserve(N);
 		vnIndexEdgeMono.reserve(N);
-		
+
 		std::vector<BaseSLAM::Optimization::EdgeSE3StereoFrame*> vpEdgesStereo;
 		std::vector<size_t> vnIndexEdgeStereo;
 		vpEdgesStereo.reserve(N);
@@ -265,7 +265,7 @@ namespace EdgeSLAM {
 		{
 			//std::unique_lock<std::mutex> lock(MapPoint::mGlobalMutex);
 
-			for (int i = 0; i<N; i++)
+			for (int i = 0; i < N; i++)
 			{
 				MapPoint* pMP = pFrame->mvpMapPoints[i];
 				if (pMP)
@@ -302,7 +302,7 @@ namespace EdgeSLAM {
 						e->pos_w[0] = Xw.at<float>(0);
 						e->pos_w[1] = Xw.at<float>(1);
 						e->pos_w[2] = Xw.at<float>(2);
-						
+
 						optimizer.addEdge(e);
 
 						vpEdgesMono.push_back(e);
@@ -337,7 +337,7 @@ namespace EdgeSLAM {
 						e->pos_w[0] = Xw.at<float>(0);
 						e->pos_w[1] = Xw.at<float>(1);
 						e->pos_w[2] = Xw.at<float>(2);
-						
+
 						optimizer.addEdge(e);
 						vpEdgesStereo.push_back(e);
 						vnIndexEdgeStereo.push_back(i);
@@ -347,7 +347,7 @@ namespace EdgeSLAM {
 			}
 		}
 
-		if (nInitialCorrespondences<3){
+		if (nInitialCorrespondences < 3) {
 			//delete linearSolver;
 			//delete vSE3;
 			return 0;
@@ -360,7 +360,7 @@ namespace EdgeSLAM {
 
 		int nTest = 0;
 		int nBad = 0;
-		for (size_t it = 0; it<4; it++)
+		for (size_t it = 0; it < 4; it++)
 		{
 
 			vSE3->setEstimate(CommonUtils::DataConverter::toSE3Quat(pFrame->GetPose()));
@@ -368,7 +368,7 @@ namespace EdgeSLAM {
 			optimizer.optimize(its[it]);
 
 			nBad = 0;
-			for (size_t i = 0, iend = vpEdgesMono.size(); i<iend; i++)
+			for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
 			{
 				auto e = vpEdgesMono[i];
 
@@ -381,7 +381,7 @@ namespace EdgeSLAM {
 
 				float chi2 = e->chi2();
 
-				if (chi2>chi2Mono[it])
+				if (chi2 > chi2Mono[it])
 				{
 					pFrame->mvbOutliers[idx] = true;
 					e->setLevel(1);
@@ -427,7 +427,7 @@ namespace EdgeSLAM {
 					e->setRobustKernel(0);
 			}
 
-			if (optimizer.edges().size()<10)
+			if (optimizer.edges().size() < 10)
 				break;
 		}
 
@@ -439,7 +439,7 @@ namespace EdgeSLAM {
 		return nInitialCorrespondences - nBad;
 	}
 
-	void Optimizer::LocalBundleAdjustment(KeyFrame *pKF, bool* pbStopFlag, Map* pMap, long long ts)
+	void Optimizer::LocalBundleAdjustment(KeyFrame* pKF, bool* pbStopFlag, Map* pMap, long long ts)
 	{
 		// Local KeyFrames: First Breath Search from Current Keyframe
 		std::list<KeyFrame*> lLocalKeyFrames;
@@ -448,7 +448,7 @@ namespace EdgeSLAM {
 		pKF->mnBALocalForKF = pKF->mnId;
 
 		const std::vector<KeyFrame*> vNeighKFs = pKF->GetVectorCovisibleKeyFrames();
-		for (int i = 0, iend = vNeighKFs.size(); i<iend; i++)
+		for (int i = 0, iend = vNeighKFs.size(); i < iend; i++)
 		{
 			KeyFrame* pKFi = vNeighKFs[i];
 			pKFi->mnBALocalForKF = pKF->mnId;
@@ -516,7 +516,7 @@ namespace EdgeSLAM {
 			vSE3->setId(pKFi->mnId);
 			vSE3->setFixed(pKFi->mnId == 0);
 			optimizer.addVertex(vSE3);
-			if (pKFi->mnId>maxKFid)
+			if (pKFi->mnId > maxKFid)
 				maxKFid = pKFi->mnId;
 		}
 
@@ -529,12 +529,12 @@ namespace EdgeSLAM {
 			vSE3->setId(pKFi->mnId);
 			vSE3->setFixed(true);
 			optimizer.addVertex(vSE3);
-			if (pKFi->mnId>maxKFid)
+			if (pKFi->mnId > maxKFid)
 				maxKFid = pKFi->mnId;
 		}
 
 		// Set MapPoint vertices
-		const int nExpectedSize = (lLocalKeyFrames.size() + lFixedCameras.size())*lLocalMapPoints.size();
+		const int nExpectedSize = (lLocalKeyFrames.size() + lFixedCameras.size()) * lLocalMapPoints.size();
 
 		std::vector<BaseSLAM::Optimization::EdgeSE3MonoFramePoint*> vpEdgesMono;
 		vpEdgesMono.reserve(nExpectedSize);
@@ -576,7 +576,7 @@ namespace EdgeSLAM {
 
 				if (!pKFi->isBad())
 				{
-					const cv::KeyPoint &kpUn = pKFi->mvKeysUn[mit->second];
+					const cv::KeyPoint& kpUn = pKFi->mvKeysUn[mit->second];
 
 					if (pKFi->mvuRight[mit->second] < 0) {
 						Eigen::Matrix<double, 2, 1> obs;
@@ -586,7 +586,7 @@ namespace EdgeSLAM {
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
 						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-						
+
 						e->setMeasurement(obs);
 						const float& invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
 						e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
@@ -613,7 +613,7 @@ namespace EdgeSLAM {
 
 						e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKFi->mnId)));
 						e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-						
+
 						e->setMeasurement(obs);
 						const float& invSigma2 = pKFi->mvInvLevelSigma2[kpUn.octave];
 						e->setInformation(Eigen::Matrix3d::Identity() * invSigma2);
@@ -654,7 +654,7 @@ namespace EdgeSLAM {
 		{
 
 			// Check inlier observations
-			for (size_t i = 0, iend = vpEdgesMono.size(); i<iend; i++)
+			for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
 			{
 				auto e = vpEdgesMono[i];
 				MapPoint* pMP = vpMapPointEdgeMono[i];
@@ -662,7 +662,7 @@ namespace EdgeSLAM {
 				if (pMP->isBad())
 					continue;
 
-				if (e->chi2()>5.991 || !e->isDepthPositive())
+				if (e->chi2() > 5.991 || !e->isDepthPositive())
 				{
 					e->setLevel(1);
 				}
@@ -694,7 +694,7 @@ namespace EdgeSLAM {
 		vToErase.reserve(vpEdgesMono.size());
 
 		// Check inlier observations       
-		for (size_t i = 0, iend = vpEdgesMono.size(); i<iend; i++)
+		for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
 		{
 			auto e = vpEdgesMono[i];
 			MapPoint* pMP = vpMapPointEdgeMono[i];
@@ -702,7 +702,7 @@ namespace EdgeSLAM {
 			if (pMP->isBad())
 				continue;
 
-			if (e->chi2()>5.991 || !e->isDepthPositive())
+			if (e->chi2() > 5.991 || !e->isDepthPositive())
 			{
 				KeyFrame* pKFi = vpEdgeKFMono[i];
 				vToErase.push_back(std::make_pair(pKFi, pMP));
@@ -728,7 +728,7 @@ namespace EdgeSLAM {
 
 		if (!vToErase.empty())
 		{
-			for (size_t i = 0; i<vToErase.size(); i++)
+			for (size_t i = 0; i < vToErase.size(); i++)
 			{
 				KeyFrame* pKFi = vToErase[i].first;
 				MapPoint* pMPi = vToErase[i].second;
@@ -759,6 +759,442 @@ namespace EdgeSLAM {
 		}
 	}
 
+	void Optimizer::LocalBundleAdjustment(KeyFrame* pMainKF, std::vector<KeyFrame*> vpAdjustKF, std::vector<KeyFrame*> vpFixedKF, bool* pbStopFlag, long long ts) {
+		bool bShowImages = false;
+
+		std::vector<MapPoint*> vpMPs;
+
+
+		g2o::SparseOptimizer optimizer;
+		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
+		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
+		auto algorithm = new g2o::OptimizationAlgorithmLevenberg(std::move(block_solver));
+		optimizer.setAlgorithm(algorithm);
+		optimizer.setVerbose(false);
+
+		if (pbStopFlag)
+			optimizer.setForceStopFlag(pbStopFlag);
+
+		long unsigned int maxKFid = 0;
+		std::set<KeyFrame*> spKeyFrameBA;
+
+		Map* pCurrentMap = pMainKF->GetMap();
+
+		// Set fixed KeyFrame vertices
+		int numInsertedPoints = 0;
+		for (KeyFrame* pKFi : vpFixedKF)
+		{
+			if (pKFi->isBad() || pKFi->GetMap() != pCurrentMap)
+			{
+				continue;
+			}
+
+			pKFi->mnBALocalForMerge = pMainKF->mnId;
+
+			auto vSE3 = new BaseSLAM::Optimization::VertexFrame();
+			vSE3->setEstimate(CommonUtils::DataConverter::toSE3Quat(pKFi->GetPose()));
+			vSE3->setId(pKFi->mnId);
+			vSE3->setFixed(true);
+			optimizer.addVertex(vSE3);
+			if (pKFi->mnId > maxKFid)
+				maxKFid = pKFi->mnId;
+
+			std:: set<MapPoint*> spViewMPs = pKFi->GetMapPoints();
+			for (MapPoint* pMPi : spViewMPs)
+			{
+				if (pMPi)
+					if (!pMPi->isBad() && pMPi->GetMap() == pCurrentMap)
+
+						if (pMPi->mnBALocalForMerge != pMainKF->mnId)
+						{
+							vpMPs.push_back(pMPi);
+							pMPi->mnBALocalForMerge = pMainKF->mnId;
+							numInsertedPoints++;
+						}
+			}
+
+			spKeyFrameBA.insert(pKFi);
+		}
+
+		// Set non fixed Keyframe vertices
+		std::set<KeyFrame*> spAdjustKF(vpAdjustKF.begin(), vpAdjustKF.end());
+		numInsertedPoints = 0;
+		for (KeyFrame* pKFi : vpAdjustKF)
+		{
+			if (pKFi->isBad() || pKFi->GetMap() != pCurrentMap)
+				continue;
+
+			pKFi->mnBALocalForMerge = pMainKF->mnId;
+
+			auto vSE3 = new BaseSLAM::Optimization::VertexFrame();
+			vSE3->setEstimate(CommonUtils::DataConverter::toSE3Quat(pKFi->GetPose()));
+			vSE3->setId(pKFi->mnId);
+			optimizer.addVertex(vSE3);
+			if (pKFi->mnId > maxKFid)
+				maxKFid = pKFi->mnId;
+
+			std::set<MapPoint*> spViewMPs = pKFi->GetMapPoints();
+			for (MapPoint* pMPi : spViewMPs)
+			{
+				if (pMPi)
+				{
+					if (!pMPi->isBad() && pMPi->GetMap() == pCurrentMap)
+					{
+						if (pMPi->mnBALocalForMerge != pMainKF->mnId)
+						{
+							vpMPs.push_back(pMPi);
+							pMPi->mnBALocalForMerge = pMainKF->mnId;
+							numInsertedPoints++;
+						}
+					}
+				}
+			}
+
+			spKeyFrameBA.insert(pKFi);
+		}
+
+		// Set MapPoint vertices
+		const int nExpectedSize = (vpAdjustKF.size() + vpFixedKF.size()) * vpMPs.size();
+
+		std::vector<BaseSLAM::Optimization::EdgeSE3MonoFramePoint*> vpEdgesMono;
+		vpEdgesMono.reserve(nExpectedSize);
+
+		std::vector<KeyFrame*> vpEdgeKFMono;
+		vpEdgeKFMono.reserve(nExpectedSize);
+
+		std::vector<MapPoint*> vpMapPointEdgeMono;
+		vpMapPointEdgeMono.reserve(nExpectedSize);
+
+		std::vector<BaseSLAM::Optimization::EdgeSE3StereoFramePoint*> vpEdgesStereo;
+		vpEdgesStereo.reserve(nExpectedSize);
+
+		std::vector<KeyFrame*> vpEdgeKFStereo;
+		vpEdgeKFStereo.reserve(nExpectedSize);
+
+		std::vector<MapPoint*> vpMapPointEdgeStereo;
+		vpMapPointEdgeStereo.reserve(nExpectedSize);
+
+		const float thHuber2D = sqrt(5.99);
+		const float thHuber3D = sqrt(7.815);
+
+		// Set MapPoint vertices
+		std::map<KeyFrame*, int> mpObsKFs;
+		std::map<KeyFrame*, int> mpObsFinalKFs;
+		std::map<MapPoint*, int> mpObsMPs;
+		for (unsigned int i = 0; i < vpMPs.size(); ++i)
+		{
+			MapPoint* pMPi = vpMPs[i];
+			if (pMPi->isBad())
+				continue;
+			auto vPoint = new BaseSLAM::Optimization::VertexPoint();
+			vPoint->setEstimate(Converter::toVector3d(pMPi->GetWorldPos()));
+			const int id = pMPi->mnId + maxKFid + 1;
+			vPoint->setId(id);
+			vPoint->setMarginalized(true);
+			optimizer.addVertex(vPoint);
+
+			const auto observations = pMPi->GetObservations();
+			int nEdges = 0;
+			//SET EDGES
+			for (std::map<KeyFrame*, size_t>::const_iterator mit = observations.begin(); mit != observations.end(); mit++)
+			{
+				KeyFrame* pKF = mit->first;
+				if (pKF->isBad() || pKF->mnId > maxKFid || pKF->mnBALocalForMerge != pMainKF->mnId || !pKF->GetMapPoint(mit->second))
+					continue;
+
+				nEdges++;
+
+				const cv::KeyPoint& kpUn = pKF->mvKeysUn[mit->second];
+
+				if (pKF->mvuRight[mit->second] < 0) //Monocular
+				{
+					mpObsMPs[pMPi]++;
+					Eigen::Matrix<double, 2, 1> obs;
+					obs << kpUn.pt.x, kpUn.pt.y;
+
+					auto e = new BaseSLAM::Optimization::EdgeSE3MonoFramePoint();
+
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setMeasurement(obs);
+					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
+					e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
+
+					g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+					e->setRobustKernel(rk);
+					rk->setDelta(thHuber2D);
+
+					//e->pCamera = pKF->mpCamera;
+
+					optimizer.addEdge(e);
+
+					vpEdgesMono.push_back(e);
+					vpEdgeKFMono.push_back(pKF);
+					vpMapPointEdgeMono.push_back(pMPi);
+
+					mpObsKFs[pKF]++;
+				}
+				else // RGBD or Stereo
+				{
+					mpObsMPs[pMPi] += 2;
+					Eigen::Matrix<double, 3, 1> obs;
+					const float kp_ur = pKF->mvuRight[mit->second];
+					obs << kpUn.pt.x, kpUn.pt.y, kp_ur;
+
+					auto e = new BaseSLAM::Optimization::EdgeSE3StereoFramePoint();
+
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setMeasurement(obs);
+					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
+					Eigen::Matrix3d Info = Eigen::Matrix3d::Identity() * invSigma2;
+					e->setInformation(Info);
+
+					g2o::RobustKernelHuber* rk = new g2o::RobustKernelHuber;
+					e->setRobustKernel(rk);
+					rk->setDelta(thHuber3D);
+
+					e->fx_ = pKF->fx;
+					e->fy_ = pKF->fy;
+					e->cx_ = pKF->cx;
+					e->cy_ = pKF->cy;
+					e->bf_ = pKF->mbf;
+
+					optimizer.addEdge(e);
+
+					vpEdgesStereo.push_back(e);
+					vpEdgeKFStereo.push_back(pKF);
+					vpMapPointEdgeStereo.push_back(pMPi);
+
+					mpObsKFs[pKF]++;
+				}
+			}
+		}
+
+		if (pbStopFlag)
+			if (*pbStopFlag)
+				return;
+
+		optimizer.initializeOptimization();
+		optimizer.optimize(5);
+
+		bool bDoMore = true;
+
+		if (pbStopFlag)
+			if (*pbStopFlag)
+				bDoMore = false;
+
+		std::map<unsigned long int, int> mWrongObsKF;
+		if (bDoMore)
+		{
+			// Check inlier observations
+			int badMonoMP = 0, badStereoMP = 0;
+			for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
+			{
+				auto e = vpEdgesMono[i];
+				MapPoint* pMP = vpMapPointEdgeMono[i];
+
+				if (pMP->isBad())
+					continue;
+
+				if (e->chi2() > 5.991 || !e->isDepthPositive())
+				{
+					e->setLevel(1);
+					badMonoMP++;
+				}
+				e->setRobustKernel(0);
+			}
+
+			for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+			{
+				auto e = vpEdgesStereo[i];
+				MapPoint* pMP = vpMapPointEdgeStereo[i];
+
+				if (pMP->isBad())
+					continue;
+
+				if (e->chi2() > 7.815 || !e->isDepthPositive())
+				{
+					e->setLevel(1);
+					badStereoMP++;
+				}
+
+				e->setRobustKernel(0);
+			}
+			optimizer.initializeOptimization(0);
+			optimizer.optimize(10);
+		}
+
+		std::vector<std::pair<KeyFrame*, MapPoint*> > vToErase;
+		vToErase.reserve(vpEdgesMono.size() + vpEdgesStereo.size());
+		std::set<MapPoint*> spErasedMPs;
+		std::set<KeyFrame*> spErasedKFs;
+
+		// Check inlier observations
+		int badMonoMP = 0, badStereoMP = 0;
+		for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
+		{
+			auto e = vpEdgesMono[i];
+			MapPoint* pMP = vpMapPointEdgeMono[i];
+
+			if (pMP->isBad())
+				continue;
+
+			if (e->chi2() > 5.991 || !e->isDepthPositive())
+			{
+				KeyFrame* pKFi = vpEdgeKFMono[i];
+				vToErase.push_back(std::make_pair(pKFi, pMP));
+				mWrongObsKF[pKFi->mnId]++;
+				badMonoMP++;
+
+				spErasedMPs.insert(pMP);
+				spErasedKFs.insert(pKFi);
+			}
+		}
+
+		for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+		{
+			auto e = vpEdgesStereo[i];
+			MapPoint* pMP = vpMapPointEdgeStereo[i];
+
+			if (pMP->isBad())
+				continue;
+
+			if (e->chi2() > 7.815 || !e->isDepthPositive())
+			{
+				KeyFrame* pKFi = vpEdgeKFStereo[i];
+				vToErase.push_back(std::make_pair(pKFi, pMP));
+				mWrongObsKF[pKFi->mnId]++;
+				badStereoMP++;
+
+				spErasedMPs.insert(pMP);
+				spErasedKFs.insert(pKFi);
+			}
+		}
+
+		// Get Map Mutex
+		std::unique_lock<std::mutex> lock(pMainKF->GetMap()->mMutexMapUpdate);
+
+		if (!vToErase.empty())
+		{
+			for (size_t i = 0; i < vToErase.size(); i++)
+			{
+				KeyFrame* pKFi = vToErase[i].first;
+				MapPoint* pMPi = vToErase[i].second;
+				pKFi->EraseMapPointMatch(pMPi);
+				pMPi->EraseObservation(pKFi);
+			}
+		}
+		for (unsigned int i = 0; i < vpMPs.size(); ++i)
+		{
+			MapPoint* pMPi = vpMPs[i];
+			if (pMPi->isBad())
+				continue;
+
+			const std::map<KeyFrame*, size_t> observations = pMPi->GetObservations();
+			for (std::map<KeyFrame*, size_t>::const_iterator mit = observations.begin(); mit != observations.end(); mit++)
+			{
+				KeyFrame* pKF = mit->first;
+				if (pKF->isBad() || pKF->mnId > maxKFid || pKF->mnBALocalForKF != pMainKF->mnId || !pKF->GetMapPoint(mit->second))
+					continue;
+
+				if (pKF->mvuRight[mit->second] < 0) //Monocular
+				{
+					mpObsFinalKFs[pKF]++;
+				}
+				else // RGBD or Stereo
+				{
+					mpObsFinalKFs[pKF]++;
+				}
+			}
+		}
+
+		// Recover optimized data
+		// Keyframes
+		for (KeyFrame* pKFi : vpAdjustKF)
+		{
+			if (pKFi->isBad())
+				continue;
+
+			auto vSE3 = static_cast<BaseSLAM::Optimization::VertexFrame*>(optimizer.vertex(pKFi->mnId));
+			auto SE3quat = vSE3->estimate();
+			cv::Mat Tiw = CommonUtils::DataConverter::toCvMat(SE3quat);
+			
+			int numMonoBadPoints = 0, numMonoOptPoints = 0;
+			int numStereoBadPoints = 0, numStereoOptPoints = 0;
+			std::vector<MapPoint*> vpMonoMPsOpt, vpStereoMPsOpt;
+			std::vector<MapPoint*> vpMonoMPsBad, vpStereoMPsBad;
+
+			for (size_t i = 0, iend = vpEdgesMono.size(); i < iend; i++)
+			{
+				auto e = vpEdgesMono[i];
+				MapPoint* pMP = vpMapPointEdgeMono[i];
+				KeyFrame* pKFedge = vpEdgeKFMono[i];
+
+				if (pKFi != pKFedge)
+				{
+					continue;
+				}
+
+				if (pMP->isBad())
+					continue;
+
+				if (e->chi2() > 5.991 || !e->isDepthPositive())
+				{
+					numMonoBadPoints++;
+					vpMonoMPsBad.push_back(pMP);
+
+				}
+				else
+				{
+					numMonoOptPoints++;
+					vpMonoMPsOpt.push_back(pMP);
+				}
+
+			}
+
+			for (size_t i = 0, iend = vpEdgesStereo.size(); i < iend; i++)
+			{
+				auto e = vpEdgesStereo[i];
+				MapPoint* pMP = vpMapPointEdgeStereo[i];
+				KeyFrame* pKFedge = vpEdgeKFMono[i];
+
+				if (pKFi != pKFedge)
+				{
+					continue;
+				}
+
+				if (pMP->isBad())
+					continue;
+
+				if (e->chi2() > 7.815 || !e->isDepthPositive())
+				{
+					numStereoBadPoints++;
+					vpStereoMPsBad.push_back(pMP);
+				}
+				else
+				{
+					numStereoOptPoints++;
+					vpStereoMPsOpt.push_back(pMP);
+				}
+			}
+
+			pKFi->SetPose(Tiw);
+		}
+
+		//Points
+		for (MapPoint* pMPi : vpMPs)
+		{
+			if (pMPi->isBad())
+				continue;
+
+			auto vPoint = static_cast<BaseSLAM::Optimization::VertexPoint*>(optimizer.vertex(pMPi->mnId + maxKFid + 1));
+			pMPi->SetWorldPos(Converter::toCvMat(vPoint->estimate()));
+			pMPi->UpdateNormalAndDepth();
+			pMPi->mnLastUpdatedTime = ts;
+		}
+	}
+
 	void Optimizer::OptimizeEssentialGraph(Map* pMap, KeyFrame* pLoopKF, KeyFrame* pCurKF,
 		const KeyFrameAndPose &NonCorrectedSim3,
 		const KeyFrameAndPose &CorrectedSim3,
@@ -776,7 +1212,7 @@ namespace EdgeSLAM {
 		const std::vector<KeyFrame*> vpKFs = pMap->GetAllKeyFrames();
 		const std::vector<MapPoint*> vpMPs = pMap->GetAllMapPoints();
 
-		const int nMaxKFid = pMap->mnMaxKFid.load();
+		const int nMaxKFid = pMap->GetMaxKFid();
 
 		std::vector<BaseSLAM::Optimization::Sim3, Eigen::aligned_allocator<BaseSLAM::Optimization::Sim3> > vScw(nMaxKFid + 1);
 		std::vector<BaseSLAM::Optimization::Sim3, Eigen::aligned_allocator<BaseSLAM::Optimization::Sim3> > vCorrectedSwc(nMaxKFid + 1);

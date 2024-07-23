@@ -1,6 +1,7 @@
 #include <KeyFrameDB.h>
 #include <Frame.h>
 #include <KeyFrame.h>
+#include <Map.h>
 
 namespace EdgeSLAM {
 	KeyFrameDB::KeyFrameDB(DBoW3::Vocabulary *voc) :
@@ -172,6 +173,138 @@ namespace EdgeSLAM {
 
 
 		return vpLoopCandidates;
+	}
+
+	bool compKeyFrameFirstInDB(const std::pair<float, KeyFrame*>& a, const std::pair<float, KeyFrame*>& b)
+	{
+		return a.first > b.first;
+	}
+
+	void KeyFrameDB::DetectNBestCandidates(KeyFrame* pKF, std::vector<KeyFrame*>& vpLoopCand, std::vector<KeyFrame*>& vpMergeCand, int nNumCandidates) {
+		std::list<KeyFrame*> lKFsSharingWords;
+		std::set<KeyFrame*> spConnectedKF;
+
+		// Search all keyframes that share a word with current frame
+		{
+			std::unique_lock<std::mutex> lock(mMutex);
+
+			spConnectedKF = pKF->GetConnectedKeyFrames();
+
+			for (auto vit = pKF->mBowVec.begin(), vend = pKF->mBowVec.end(); vit != vend; vit++)
+			{
+				std::list<KeyFrame*>& lKFs = mvInvertedFile[vit->first];
+
+				for (auto lit = lKFs.begin(), lend = lKFs.end(); lit != lend; lit++)
+				{
+					KeyFrame* pKFi = *lit;
+
+					if (pKFi->mnPlaceRecognitionQuery != pKF->mnId)
+					{
+						pKFi->mnPlaceRecognitionWords = 0;
+						if (!spConnectedKF.count(pKFi))
+						{
+
+							pKFi->mnPlaceRecognitionQuery = pKF->mnId;
+							lKFsSharingWords.push_back(pKFi);
+						}
+					}
+					pKFi->mnPlaceRecognitionWords++;
+				}
+			}
+		}
+		if (lKFsSharingWords.empty())
+			return;
+
+		// Only compare against those keyframes that share enough words
+		int maxCommonWords = 0;
+		for (auto lit = lKFsSharingWords.begin(), lend = lKFsSharingWords.end(); lit != lend; lit++)
+		{
+			if ((*lit)->mnPlaceRecognitionWords > maxCommonWords)
+				maxCommonWords = (*lit)->mnPlaceRecognitionWords;
+		}
+
+		int minCommonWords = maxCommonWords * 0.8f;
+
+		std::list < std::pair<float, KeyFrame*> > lScoreAndMatch;
+
+		int nscores = 0;
+
+		// Compute similarity score.
+		for (auto lit = lKFsSharingWords.begin(), lend = lKFsSharingWords.end(); lit != lend; lit++)
+		{
+			KeyFrame* pKFi = *lit;
+
+			if (pKFi->mnPlaceRecognitionWords > minCommonWords)
+			{
+				nscores++;
+				float si = mpVoc->score(pKF->mBowVec, pKFi->mBowVec);
+				pKFi->mPlaceRecognitionScore = si;
+				lScoreAndMatch.push_back(std::make_pair(si, pKFi));
+			}
+		}
+
+		if (lScoreAndMatch.empty())
+			return;
+
+		std::list<std::pair<float, KeyFrame*> > lAccScoreAndMatch;
+		float bestAccScore = 0;
+
+		// Lets now accumulate score by covisibility
+		for (auto it = lScoreAndMatch.begin(), itend = lScoreAndMatch.end(); it != itend; it++)
+		{
+			KeyFrame* pKFi = it->second;
+			std::vector<KeyFrame*> vpNeighs = pKFi->GetBestCovisibilityKeyFrames(10);
+
+			float bestScore = it->first;
+			float accScore = bestScore;
+			KeyFrame* pBestKF = pKFi;
+			for (auto vit = vpNeighs.begin(), vend = vpNeighs.end(); vit != vend; vit++)
+			{
+				KeyFrame* pKF2 = *vit;
+				if (pKF2->mnPlaceRecognitionQuery != pKF->mnId)
+					continue;
+
+				accScore += pKF2->mPlaceRecognitionScore;
+				if (pKF2->mPlaceRecognitionScore > bestScore)
+				{
+					pBestKF = pKF2;
+					bestScore = pKF2->mPlaceRecognitionScore;
+				}
+
+			}
+			lAccScoreAndMatch.push_back(std::make_pair(accScore, pBestKF));
+			if (accScore > bestAccScore)
+				bestAccScore = accScore;
+		}
+
+		lAccScoreAndMatch.sort(compKeyFrameFirstInDB);
+
+		vpLoopCand.reserve(nNumCandidates);
+		vpMergeCand.reserve(nNumCandidates);
+		std::set<KeyFrame*> spAlreadyAddedKF;
+		int i = 0;
+		auto it = lAccScoreAndMatch.begin();
+		while (i < lAccScoreAndMatch.size() && (vpLoopCand.size() < nNumCandidates || vpMergeCand.size() < nNumCandidates))
+		{
+			KeyFrame* pKFi = it->second;
+			if (pKFi->isBad())
+				continue;
+
+			if (!spAlreadyAddedKF.count(pKFi))
+			{
+				if (pKF->GetMap() == pKFi->GetMap() && vpLoopCand.size() < nNumCandidates)
+				{
+					vpLoopCand.push_back(pKFi);
+				}
+				else if (pKF->GetMap() != pKFi->GetMap() && vpMergeCand.size() < nNumCandidates && !pKFi->GetMap()->IsBad())
+				{
+					vpMergeCand.push_back(pKFi);
+				}
+				spAlreadyAddedKF.insert(pKFi);
+			}
+			i++;
+			it++;
+		}
 	}
 
 	std::vector<KeyFrame*> KeyFrameDB::DetectRelocalizationCandidates(Frame *F)

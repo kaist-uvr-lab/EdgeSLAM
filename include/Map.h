@@ -30,7 +30,9 @@ namespace EdgeSLAM {
 	/*public:
 		typedef std::pair<std::set<KeyFrame*>, int> ConsistentGroup;*/
 	public:
-		Map(DBoW3::Vocabulary* voc, bool bFixScale = false);
+		Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, bool bFixScale = false);
+		Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, unsigned long int initKFid, bool bFixScale = false);
+		//Map(DBoW3::Vocabulary* voc, bool bFixScale = false);
 		//Map(ORBVocabulary* voc);
 		virtual ~Map();
 
@@ -48,21 +50,27 @@ namespace EdgeSLAM {
 		int GetNumKeyFrames();
 		void Delete();
 
+		long unsigned int MapPointsInMap();
+		long unsigned int KeyFramesInMap();
+
 		void InformNewBigChange();
 		int GetLastBigChangeIdx();
 
 		void AddDevice(User* _user);
-		void RemoveDevice(int id);
+		void RemoveDevice(User* _user);
 
 	public:
+		static std::atomic<long unsigned int> mnNextKeyFrameID, mnNextMapPointID, mnNextMapID;
+
 		std::atomic<bool> mbVisualized;
 		Visualizer* mpVisualizer;
 		std::vector<KeyFrame*> mvpKeyFrameOrigins;
 		DBoW3::Vocabulary* mpVoc;
 		bool mbAbortBA;
-		std::atomic<int> mnNextKeyFrameID, mnNextMapPointID, mnMaxKFid, mnBigChangeIdx;
+		std::atomic<int> mnBigChangeIdx;
 		KeyFrameDB* mpKeyFrameDB;
-		ConcurrentMap<int, User*> mMapConnectedDevices;
+		//ConcurrentMap<int, User*> mMapConnectedDevices;
+		ConcurrentSet<User*> mSetConnectedDevices;
 		
 	public:
 		////Local Mapper thread
@@ -115,7 +123,42 @@ namespace EdgeSLAM {
 		bool mbFixScale;
 		int mnFullBAIdx;
 		////Loop Closing
+	public:
+		BaseSLAM::Optimization::Sim3 mg2oLoopSlw, mg2oLoopScw;
+		int mnLoopNumCoincidences;
+		int mnLoopNumNotFound;
+		KeyFrame* mpLoopLastCurrentKF;
+		KeyFrame* mpLoopMatchedKF;
+		std::vector<MapPoint*> mvpLoopMPs;
+		std::vector<MapPoint*> mvpLoopMatchedMPs;
+	public:
+		//V3
+		long unsigned int GetId();
+		void ChangeId(long unsigned int nId);
+		long unsigned int GetInitKFid();
+		void SetInitKFid(long unsigned int initKFif);
+		long unsigned int GetMaxKFid();
+		KeyFrame* GetOriginKF();
+		void SetCurrentMap();
+		void SetStoredMap();
+		void SetBad();
+		bool IsBad();
+		bool IsInUse();
 
+		void clear();
+		int GetMapChangeIndex();
+		void IncreaseChangeIndex();
+		int GetLastMapChange();
+		void SetLastMapChange(int currentChangeId);
+	protected:
+		long unsigned int mnId;
+		std::atomic<long unsigned int> mnInitKFid, mnMaxKFid;
+		std::atomic<int> mnMapChange, mnMapChangeNotified;
+
+		std::atomic<bool> mbBad, mIsInUse;
+		KeyFrame* mpKFinitial;
+		KeyFrame* mpFirstRegionKF;
+		std::mutex mMutexMap;
 	private:
 		ConcurrentSet<MapPoint*> mspMapPoints;
 		ConcurrentMap<int, KeyFrame*> mmpKeyFrames;

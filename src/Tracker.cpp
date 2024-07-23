@@ -10,6 +10,7 @@
 #include <MapPoint.h>
 #include <User.h>
 #include <Map.h>
+#include <MapManager.h>
 #include <Camera.h>
 #include <MotionModel.h>
 #include <FeatureTracker.h>
@@ -81,6 +82,10 @@ namespace EdgeSLAM{
 		pUser->UpdateGyro(fdata);
 		pUser->mnUsed--;
 		delete mpAPI;
+	}
+
+	void Tracker::CreateNewMap(SLAM* system, const std::string& user) {
+		system->mpMapManager->CreateNewMap();
 	}
 
 	void Tracker::CreatePointsOXR(KeyFrame* pRefKeyframe, KeyFrame* pCurKeyframe, Frame* pCurFrame, Map* pMap) {
@@ -257,7 +262,7 @@ namespace EdgeSLAM{
 
 		//프레임을 만들고 항상 리로컬라이제이션을 함.
 		auto cam = pUser->mpCamera;
-		auto map = pUser->mpMap;
+		auto map = pUser->GetMap();
 
 		WebAPI API("143.248.6.143", 35005);
 		std::stringstream ss;
@@ -504,7 +509,7 @@ namespace EdgeSLAM{
 		pUser->mnDebugTrack++;
 		
 		auto cam = pUser->mpCamera;
-		auto map = pUser->mpMap;
+		auto map = pUser->GetMap();
 		
 		//time analysis
 		LocalMap* pLocalMap = new LocalCovisibilityMap();
@@ -630,7 +635,7 @@ namespace EdgeSLAM{
 				frame->SetPose(Rt);
 
 				//맵 상태 체크
-				auto MAP = pUser->mpMap;
+				auto MAP = pUser->GetMap();
 				if (MAP->GetNumKeyFrames() < 5) {
 					std::cout << "MAP RESET~~~~" << std::endl;
 					system->mpInitializer->Reset();

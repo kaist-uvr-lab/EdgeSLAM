@@ -10,7 +10,7 @@
 
 namespace EdgeSLAM {
 	KeyFrame::KeyFrame(Frame *F, Map* pMap):
-		mnId(pMap->mnNextKeyFrameID++),mnFrameId(F->mnFrameID), mdTimeStamp(F->mdTimeStamp), mnGridCols(F->FRAME_GRID_COLS), mnGridRows(F->FRAME_GRID_ROWS), mpCamPose(F->mpCamPose),
+		mnId(Map::mnNextKeyFrameID++),mnFrameId(F->mnFrameID), mdTimeStamp(F->mdTimeStamp), mnGridCols(F->FRAME_GRID_COLS), mnGridRows(F->FRAME_GRID_ROWS), mpCamPose(F->mpCamPose),
 		mfGridElementWidthInv(F->mfGridElementWidthInv), mfGridElementHeightInv(F->mfGridElementHeightInv),
 		mnFuseTargetForKF(0), mnBALocalForKF(0), mnBAFixedForKF(0),//mnTrackReferenceForFrame(0), 
 		mnLoopQuery(0), mnLoopWords(0), mnRelocQuery(0), mnRelocWords(0), mnBAGlobalForKF(0),
@@ -21,8 +21,9 @@ namespace EdgeSLAM {
 		mfLogScaleFactor(F->mfLogScaleFactor), mvScaleFactors(F->mvScaleFactors), mvLevelSigma2(F->mvLevelSigma2),
 		mvInvLevelSigma2(F->mvInvLevelSigma2), mnMinX(F-> mnMinX), mnMinY(F->mnMinY), mnMaxX(F->mnMaxX),
 		mnMaxY(F->mnMaxY), K(F->K), mnConnectedDevices(0), mbSendLocalMap(false),
-		mbFirstConnection(true), mpParent(nullptr), mbNotErase(false),
-		mbToBeErased(false), mbBad(false), mpMap(pMap), mpCamera(F->mpCamera)
+		mbFirstConnection(true), mpParent(nullptr), mbNotErase(false), mbCurrentPlaceRecognition(false),
+		mbToBeErased(false), mbBad(false), mpMap(pMap), mpCamera(F->mpCamera), mnMergeCorrectedForKF(0), mnBALocalForMerge(0),
+		mnMergeQuery(0), mnMergeWords(0), mnPlaceRecognitionQuery(0), mnPlaceRecognitionWords(0), mPlaceRecognitionScore(0)
 	{
 		mvpMapPoints.Copy(F->mvpMapPoints);
 		F->mnKeyFrameId = this->mnId;
@@ -39,6 +40,14 @@ namespace EdgeSLAM {
 		
 	}
 
+	Map* KeyFrame::GetMap() {
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		return mpMap;
+	}
+	void KeyFrame::UpdateMap(Map* pMap) {
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		mpMap = pMap;
+	}
 
 	bool KeyFrame::is_in_image(float x, float y, float z){
 		return mpCamera->is_in_image(x, y, z);
@@ -78,6 +87,14 @@ namespace EdgeSLAM {
 		if (bUpdate)
 			UpdateBestCovisibles();
 	}
+
+	void KeyFrame::SetFirstConnection(bool bFirst)
+	{
+		std::unique_lock<std::mutex> lockCon(mMutexConnections);
+		mbFirstConnection = bFirst;
+	}
+
+
 	void KeyFrame::UpdateConnections()
 	{
 		std::map<KeyFrame*, int> KFcounter;
@@ -307,6 +324,18 @@ namespace EdgeSLAM {
 		std::unique_lock<std::mutex> lockCon(mMutexConnections);
 		return mspLoopEdges;
 	}
+
+	void KeyFrame::AddMergeEdge(KeyFrame* pKF) {
+		{
+			std::unique_lock<std::mutex> lockCon(mMutexConnections);
+			mbNotErase = true;
+		}
+		mspMergeEdges.Update(pKF);
+	}
+	std::set<KeyFrame*> KeyFrame::GetMergeEdges(){
+		return mspMergeEdges.Get();
+	}
+
 	////Loop Edges
 
 	////Flag
@@ -423,8 +452,7 @@ namespace EdgeSLAM {
 			mbBad = true;
 		}
 
-
-		mpMap->RemoveKeyFrame(this);
+		GetMap()->RemoveKeyFrame(this);
 		//mpKeyFrameDB->erase(this);
 	}
 

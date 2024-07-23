@@ -10,6 +10,8 @@
 #include <atomic>
 #include <AbstractData.h>
 
+#include<Eigen/Dense>
+
 class Confidence;
 
 namespace EdgeSLAM {
@@ -53,6 +55,7 @@ namespace EdgeSLAM {
 		void SetWorldPos(const cv::Mat &Pos);
 		cv::Mat GetWorldPos();
 
+		void SetNormalVector(const cv::Mat& normal);
 		cv::Mat GetNormal();
 		KeyFrame* GetReferenceKeyFrame();
 
@@ -93,6 +96,9 @@ namespace EdgeSLAM {
 		int PredictScale(const float &currentDist, KeyFrame* pKF);
 		int PredictScale(const float &currentDist, Frame* pF);
 
+		Map* GetMap();
+		void UpdateMap(Map* pMap);
+
 		ConcurrentSet<User*> mSetConnected;
 		//ConcurrentSet<ObjectBoundingBox*> mspBBs;
 		//ObjectNode* mpObjectNode;
@@ -132,6 +138,11 @@ namespace EdgeSLAM {
 		long unsigned int mnCorrectedReference;
 		cv::Mat mPosGBA;
 		long unsigned int mnBAGlobalForKF;
+		long unsigned int mnBALocalForMerge;
+
+		// Variable used by merging
+		Eigen::Vector3d mPosMerge;
+		Eigen::Vector3d mNormalVectorMerge;
 
 		static std::mutex mGlobalMutex;
 		static FeatureTracker* mpDist;
@@ -166,6 +177,7 @@ namespace EdgeSLAM {
 		float mfMaxDistance;
 
 		Map* mpMap;
+		std::mutex mMutexMap;
 
 		std::mutex mMutexPos;
 		std::mutex mMutexFeatures;

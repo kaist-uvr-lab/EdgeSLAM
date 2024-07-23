@@ -21,6 +21,7 @@ namespace EdgeSLAM {
 		Tracker();
 		virtual ~Tracker();
 	public:
+		static void CreateNewMap(SLAM* system, const std::string& user);
 		static void TrackWithKnownPose(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, double ts);
 		static void CreatePointsOXR(KeyFrame* pRefKeyframe, KeyFrame* pCurKeyframe, Frame* pCurFrame, Map* pMap);
 

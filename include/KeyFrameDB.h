@@ -23,6 +23,7 @@ namespace EdgeSLAM {
 
 		// Loop Detection
 		std::vector<KeyFrame *> DetectLoopCandidates(KeyFrame* pKF, float minScore);
+		void DetectNBestCandidates(KeyFrame* pKF, std::vector<KeyFrame*>& vpLoopCand, std::vector<KeyFrame*>& vpMergeCand, int nNumCandidates);
 
 		// Relocalization
 		std::vector<KeyFrame*> DetectRelocalizationCandidates(Frame* F);

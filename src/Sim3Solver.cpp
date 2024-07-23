@@ -5,7 +5,15 @@
 #include <random>
 
 namespace EdgeSLAM {
-	Sim3Solver::Sim3Solver(KeyFrame* pKF1, KeyFrame* pKF2, const std::vector<MapPoint*> &vpMatched12, const bool bFixScale){
+	Sim3Solver::Sim3Solver(KeyFrame* pKF1, KeyFrame* pKF2, const std::vector<MapPoint*> &vpMatched12, const bool bFixScale, std::vector<KeyFrame*> vpKeyFrameMatchedMP){
+		
+		bool bDifferentKFs = false;
+		if (vpKeyFrameMatchedMP.empty())
+		{
+			bDifferentKFs = true;
+			vpKeyFrameMatchedMP = std::vector<KeyFrame*>(vpMatched12.size(), pKF2);
+		}
+		
 		mpKF1 = pKF1;
 		mpKF2 = pKF2;
 
@@ -27,6 +35,7 @@ namespace EdgeSLAM {
 
 		//mvAllIndices.reserve(mN1);
 
+		KeyFrame* pKFm = pKF2;
 		size_t idx = 0;
 		for (int i1 = 0; i1<mN1; i1++)
 		{
@@ -37,6 +46,9 @@ namespace EdgeSLAM {
 
 				if (!pMP1 || !pMP2 || pMP1->isBad() || pMP2->isBad())
 					continue;
+
+				if (bDifferentKFs)
+					pKFm = vpKeyFrameMatchedMP[i1];
 
 				int indexKF1 = pMP1->GetIndexInKeyFrame(pKF1);
 				int indexKF2 = pMP2->GetIndexInKeyFrame(pKF2);
@@ -171,6 +183,87 @@ namespace EdgeSLAM {
 			bNoMore = true;
 
 		return cv::Mat();
+	}
+
+	cv::Mat Sim3Solver::iterate(int nIterations, bool& bNoMore, std::vector<bool>& vbInliers, int& nInliers, bool& bConverge) {
+		bNoMore = false;
+		bConverge = false;
+		vbInliers = std::vector<bool>(mN1, false);
+		nInliers = 0;
+
+		if (N < mRansacMinInliers)
+		{
+			bNoMore = true;
+			return cv::Mat();
+		}
+
+		std::vector<size_t> vAvailableIndices;
+
+		cv::Mat P3Dc1i(3, 3, CV_32F);
+		cv::Mat P3Dc2i(3, 3, CV_32F);
+
+		std::random_device rd;
+		std::mt19937_64 g(rd());
+
+		int nCurrentIterations = 0;
+
+		cv::Mat bestSim3;
+
+		while (mnIterations < mRansacMaxIts && nCurrentIterations < nIterations)
+		{
+			nCurrentIterations++;
+			mnIterations++;
+
+			vAvailableIndices = mvAllIndices;
+			std::uniform_int_distribution<int> range(0, vAvailableIndices.size() - 1);
+
+			// Get min set of points
+			for (short i = 0; i < 3; ++i)
+			{
+				int randi = range(g);
+
+				int idx = vAvailableIndices[randi];
+
+				P3Dc1i.col(i) = mvX3Dc1[idx];
+				P3Dc2i.col(i) = mvX3Dc2[idx];
+
+				vAvailableIndices[randi] = vAvailableIndices.back();
+				vAvailableIndices.pop_back();
+			}
+
+			ComputeSim3(P3Dc1i, P3Dc2i);
+
+			CheckInliers();
+
+			if (mnInliersi >= mnBestInliers)
+			{
+				mvbBestInliers = mvbInliersi;
+				mnBestInliers = mnInliersi;
+				mBestT12 = mT12i;
+				mBestRotation = mR12i;
+				mBestTranslation = mt12i;
+				mBestScale = ms12i;
+
+				if (mnInliersi > mRansacMinInliers)
+				{
+					nInliers = mnInliersi;
+					for (int i = 0; i < N; i++)
+						if (mvbInliersi[i])
+							vbInliers[mvnIndices1[i]] = true;
+					bConverge = true;
+					return mBestT12;
+				}
+				else
+				{
+					bestSim3 = mBestT12;
+				}
+			}
+		}
+
+		if (mnIterations >= mRansacMaxIts)
+			bNoMore = true;
+
+		return bestSim3;
 	}
 
 	cv::Mat Sim3Solver::find(std::vector<bool> &vbInliers12, int &nInliers)

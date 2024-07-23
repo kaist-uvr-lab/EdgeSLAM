@@ -7,21 +7,49 @@
 #include <windows.h>
 
 namespace EdgeSLAM {
-	Map::Map(DBoW3::Vocabulary* voc, bool bFixScale):mnMaxKFid(0), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), mnNextKeyFrameID(0), mnNextMapPointID(0), mState(MapState::NoImages), mpVoc(voc),
+	std::atomic<long unsigned int> Map::mnNextMapID = 0;
+	std::atomic<long unsigned int> Map::mnNextMapPointID = 0;
+	std::atomic<long unsigned int> Map::mnNextKeyFrameID = 0;
+
+	Map::Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, bool bFixScale)
+		//Map::Map(DBoW3::Vocabulary* voc, bool bFixScale)
+		:mnMaxKFid(0), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), mState(MapState::NoImages), mpVoc(voc),
 		mbResetRequested(false), mbFinishRequested(false), mbFinished(false),
 		mbAbortBA(false), mbStopped(false), mbStopRequested(false), mbNotStop(false),
 		mpMatchedKF(nullptr), mnLastLoopKFid(0), mbRunningGBA(false), mbFinishedGBA(true),
-		mbStopGBA(false), mpThreadGBA(nullptr), mbFixScale(bFixScale), mnFullBAIdx(0), mbVisualized(false)
+		mbStopGBA(false), mpThreadGBA(nullptr), mbFixScale(bFixScale), mnFullBAIdx(0), mbVisualized(false), mpKeyFrameDB(pDB),
+		mIsInUse(false), mbBad(false), mnInitKFid(0), mnId(mnNextMapID++),
+		mnMapChange(0), mnMapChangeNotified(0), mpFirstRegionKF(nullptr), mpKFinitial(nullptr),
+		mnLoopNumCoincidences(0), mnLoopNumNotFound(0), mpLoopLastCurrentKF(nullptr), mpLoopMatchedKF(nullptr)
 	{
-		mpKeyFrameDB = new KeyFrameDB(voc);
+		//mpKeyFrameDB = new KeyFrameDB(voc);
 		//mObjectTest.Update(cv::Mat::zeros(0, 4, CV_32FC1));
 		//mvvPlanarMPs = std::vector<std::vector<cv::Mat>>(3);
 	}
+
+	Map::Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, unsigned long int initKFid, bool bFixScale)
+		:mnMaxKFid(initKFid), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), mState(MapState::NoImages), mpVoc(voc),
+		mbResetRequested(false), mbFinishRequested(false), mbFinished(false),
+		mbAbortBA(false), mbStopped(false), mbStopRequested(false), mbNotStop(false),
+		mpMatchedKF(nullptr), mnLastLoopKFid(0), mbRunningGBA(false), mbFinishedGBA(true),
+		mbStopGBA(false), mpThreadGBA(nullptr), mbFixScale(bFixScale), mnFullBAIdx(0), mbVisualized(false), mpKeyFrameDB(pDB),
+		mIsInUse(false), mbBad(false), mnInitKFid(initKFid), mnId(mnNextMapID++),
+		mnMapChange(0), mnMapChangeNotified(0), mpFirstRegionKF(nullptr), mpKFinitial(nullptr),
+		mnLoopNumCoincidences(0), mnLoopNumNotFound(0), mpLoopLastCurrentKF(nullptr), mpLoopMatchedKF(nullptr)
+	{}
+
 	/*Map::Map(ORBVocabulary* voc) : mnNumMappingFrames(0), mnNextKeyFrameID(0), mnNextMapPointID(0), mState(MapState::NoImages) {
 		mpKeyFrameDB = new KeyFrameDB(voc);
 	}*/
 	Map::~Map() {
 
+	}
+
+	long unsigned int Map::MapPointsInMap(){
+		return mspMapPoints.Size();
+	}
+	long unsigned int Map::KeyFramesInMap(){
+		return mmpKeyFrames.Size();
 	}
 	
 	MapState Map::GetState() {
@@ -35,9 +63,8 @@ namespace EdgeSLAM {
 
 	//리셋 조건 : 맵에 접속 1 && 키프레임수 5 이하일 때 트래킹 실패하면
 	void Map::Reset() {
-		auto devices = mMapConnectedDevices.Get();
-		for (auto pair : devices) {
-			auto d = pair.second;
+		auto devices = mSetConnectedDevices.Get();
+		for (auto d : devices) {
 			d->mbRequestedReset = true;
 		}
 		mpKeyFrameDB->clear();
@@ -57,12 +84,12 @@ namespace EdgeSLAM {
 	}
 
 	void Map::AddDevice(User* _user){
-		if (!mMapConnectedDevices.Count(_user->mnId))
-			mMapConnectedDevices.Update(_user->mnId, _user);
+		if (!mSetConnectedDevices.Count(_user))
+			mSetConnectedDevices.Update(_user);
 	}
-	void Map::RemoveDevice(int id){
-		if (mMapConnectedDevices.Count(id))
-			mMapConnectedDevices.Erase(id);
+	void Map::RemoveDevice(User* _user){
+		if (mSetConnectedDevices.Count(_user))
+			mSetConnectedDevices.Erase(_user);
 	}
 
 	void Map::AddMapPoint(MapPoint* pMP){
@@ -88,6 +115,7 @@ namespace EdgeSLAM {
 		if (pF->mnId > mnMaxKFid)
 			mnMaxKFid = pF->mnId;
 	}
+	
 	KeyFrame* Map::GetKeyFrame(int id) {
 		if (mmpKeyFrames.Count(id))
 			return mmpKeyFrames.Get(id);
@@ -150,6 +178,67 @@ namespace EdgeSLAM {
 	int Map::GetLastBigChangeIdx()
 	{
 		return mnBigChangeIdx.load();
+	}
+
+	long unsigned int Map::GetId()
+	{
+		return mnId;
+	}
+	long unsigned int Map::GetInitKFid()
+	{
+		return mnInitKFid;
+	}
+
+	void Map::SetInitKFid(long unsigned int initKFif)
+	{
+		mnInitKFid = initKFif;
+	}
+
+	long unsigned int Map::GetMaxKFid()
+	{
+		return mnMaxKFid;
+	}
+
+	KeyFrame* Map::GetOriginKF()
+	{
+		return mpKFinitial;
+	}
+
+	void Map::SetCurrentMap()
+	{
+		mIsInUse = true;
+	}
+
+	void Map::SetStoredMap()
+	{
+		mIsInUse = false;
+	}
+	bool Map::IsInUse()
+	{
+		return mIsInUse;
+	}
+
+	void Map::SetBad()
+	{
+		mbBad = true;
+	}
+
+	bool Map::IsBad()
+	{
+		return mbBad;
+	}
+
+	void Map::clear()
+	{
+		auto mmpKFs = mmpKeyFrames.Get();
+		for (auto pair : mmpKFs) {
+			auto pKF = pair.second;
+			pKF->UpdateMap(nullptr);
+		}
+		
+		mspMapPoints.Clear();
+		mmpKeyFrames.Clear();
+		mnMaxKFid = mnInitKFid.load();
 	}
 
 	//////////////Thread sync
@@ -248,6 +337,26 @@ namespace EdgeSLAM {
 	}
 
 	//////////////Thread sync
+
+	////V3
+	void Map::ChangeId(long unsigned int nId)
+	{
+		mnId = nId;
+	}
+
+	int Map::GetMapChangeIndex(){
+		return mnMapChange;
+	}
+	void Map::IncreaseChangeIndex(){
+		mnMapChange++;
+	}
+	int Map::GetLastMapChange(){
+		return mnMapChangeNotified;
+	}
+	void Map::SetLastMapChange(int currentChangeId){
+		mnMapChangeNotified = currentChangeId;
+	}
+	////V3
 
 	////////////////Local Map
 	LocalMap::LocalMap(){}

@@ -5,6 +5,8 @@
 #include <MapPoint.h>
 #include <FeatureTracker.h>
 #include <ObjectFrame.h>
+#include <Optimize/Sim3.h>
+#include <DataConverter.h>
 
 namespace EdgeSLAM {
 	const int SearchPoints::HISTO_LENGTH = 30;
@@ -734,7 +736,7 @@ namespace EdgeSLAM {
 			std::vector<int>().swap(rotHist[i]);*/
 		return nmatches;
 	}
-	int SearchPoints::SearchKeyByProjection(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, float thRadius) {
+	int SearchPoints::SearchKeyByProjection(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, float thRadius, float ratio) {
 		
 		// Get Calibration Parameters for later projection
 		const float &fx = pKF->fx;
@@ -743,6 +745,7 @@ namespace EdgeSLAM {
 		const float &cy = pKF->cy;
 
 		// Decompose Scw
+		//스케일 필요
 		cv::Mat sRcw = Scw.rowRange(0, 3).colRange(0, 3);
 		const float scw = sqrt(sRcw.row(0).dot(sRcw.row(0)));
 		cv::Mat Rcw = sRcw / scw;
@@ -838,7 +841,7 @@ namespace EdgeSLAM {
 				}
 			}
 
-			if (bestDist <= Matcher->min_descriptor_distance)
+			if (bestDist <= Matcher->min_descriptor_distance*ratio)
 			{
 				vpMatched[bestIdx] = pMP;
 				nmatches++;
@@ -1567,6 +1570,123 @@ namespace EdgeSLAM {
 		}
 
 		return nFused;
+	}
+
+	int SearchPoints::SearchByProjection(KeyFrame* pKF, const cv::Mat& Scw, const std::vector<MapPoint*>& vpPoints, const std::vector<KeyFrame*>& vpPointsKFs,
+		std::vector<MapPoint*>& vpMatched, std::vector<KeyFrame*>& vpMatchedKF, int th, float ratioHamming)
+	{
+		// Get Calibration Parameters for later projection
+		const float& fx = pKF->fx;
+		const float& fy = pKF->fy;
+		const float& cx = pKF->cx;
+		const float& cy = pKF->cy;
+
+		cv::Mat sRcw = Scw.rowRange(0, 3).colRange(0, 3);
+		const float scw = sqrt(sRcw.row(0).dot(sRcw.row(0)));
+		cv::Mat Rcw = sRcw / scw;
+		cv::Mat tcw = Scw.rowRange(0, 3).col(3) / scw;
+		cv::Mat Ow = -Rcw.t() * tcw;
+
+		// Set of MapPoints already found in the KeyFrame
+		std::set<MapPoint*> spAlreadyFound(vpMatched.begin(), vpMatched.end());
+		spAlreadyFound.erase(static_cast<MapPoint*>(NULL));
+
+		int nmatches = 0;
+
+		// For each Candidate MapPoint Project and Match
+		for (int iMP = 0, iendMP = vpPoints.size(); iMP < iendMP; iMP++)
+		{
+			MapPoint* pMP = vpPoints[iMP];
+			KeyFrame* pKFi = vpPointsKFs[iMP];
+
+			// Discard Bad MapPoints and already found
+			if (pMP->isBad() || spAlreadyFound.count(pMP))
+				continue;
+
+			// Get 3D Coords.
+			cv::Mat p3Dw = pMP->GetWorldPos();
+
+			// Transform into Camera Coords.
+			cv::Mat p3Dc = Rcw * p3Dw + tcw;
+
+			// Depth must be positive
+			if (p3Dc.at<float>(2) < 0.0)
+				continue;
+
+			// Project into Image
+			const float invz = 1 / p3Dc.at<float>(2);
+			const float x = p3Dc.at<float>(0) * invz;
+			const float y = p3Dc.at<float>(1) * invz;
+
+			const float u = fx * x + cx;
+			const float v = fy * y + cy;
+
+			// Point must be inside the image
+			if (!pKF->is_in_image(u, v))
+				continue;
+
+			// Depth must be inside the scale invariance region of the point
+			const float maxDistance = pMP->GetMaxDistanceInvariance();
+			const float minDistance = pMP->GetMinDistanceInvariance();
+			cv::Mat PO = p3Dw - Ow;
+			const float dist = cv::norm(PO);
+
+			if (dist<minDistance || dist>maxDistance)
+				continue;
+
+			// Viewing angle must be less than 60 deg
+			cv::Mat Pn = pMP->GetNormal();
+
+			if (PO.dot(Pn) < 0.5 * dist)
+				continue;
+
+			int nPredictedLevel = pMP->PredictScale(dist, pKF);
+
+			// Search in a radius
+			const float radius = th * pKF->mvScaleFactors[nPredictedLevel];
+
+			const std::vector<size_t> vIndices = pKF->GetFeaturesInArea(u, v, radius);
+
+			if (vIndices.empty())
+				continue;
+
+			// Match to the most similar keypoint in the radius
+			const cv::Mat dMP = pMP->GetDescriptor();
+
+			int bestDist = 256;
+			int bestIdx = -1;
+			for (auto vit = vIndices.begin(), vend = vIndices.end(); vit != vend; vit++)
+			{
+				const size_t idx = *vit;
+				if (vpMatched[idx])
+					continue;
+
+				const int& kpLevel = pKF->mvKeysUn[idx].octave;
+
+				if (kpLevel<nPredictedLevel - 1 || kpLevel>nPredictedLevel)
+					continue;
+
+				const cv::Mat& dKF = pKF->mDescriptors.row(idx);
+
+				const int dist = (int)Matcher->DescriptorDistance(dMP, dKF);
+
+				if (dist < bestDist)
+				{
+					bestDist = dist;
+					bestIdx = idx;
+				}
+			}
+
+			if (bestDist <= Matcher->min_descriptor_distance * ratioHamming)
+			{
+				vpMatched[bestIdx] = pMP;
+				vpMatchedKF[bestIdx] = pKFi;
+				nmatches++;
+			}
+
+		}
+
+		return nmatches;
 	}
 
 	bool SearchPoints::CheckDistEpipolarLine(const cv::KeyPoint &kp1, const cv::KeyPoint &kp2, const cv::Mat &F12, const KeyFrame* pKF2)

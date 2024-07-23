@@ -14,6 +14,8 @@
 #include <mutex>
 #include <AbstractFrame.h>
 
+#include <Optimize/se3quat.h>
+
 namespace EdgeSLAM {
 	class MapPoint;
 	class Map;
@@ -34,6 +36,7 @@ namespace EdgeSLAM {
 		// Covisibility graph functions
 		void AddConnection(KeyFrame* pKF, const int &weight);
 		void EraseConnection(KeyFrame* pKF);
+		void SetFirstConnection(bool);
 		void UpdateConnections();
 		void UpdateBestCovisibles();
 		std::set<KeyFrame *> GetConnectedKeyFrames();
@@ -62,6 +65,16 @@ namespace EdgeSLAM {
 		// Loop Edges
 		void AddLoopEdge(KeyFrame* pKF);
 		std::set<KeyFrame*> GetLoopEdges();
+		//Merge
+		void AddMergeEdge(KeyFrame* pKF);
+		std::set<KeyFrame*> GetMergeEdges();
+	public:
+		//Map Manager
+		std::mutex mMutexMap;
+		Map* GetMap();
+		void UpdateMap(Map* pMap);
+
+		bool mbCurrentPlaceRecognition;
 	public:
 		// MapPoint observation functions
 		void AddMapPoint(MapPoint* pMP, const size_t &idx);
@@ -130,6 +143,12 @@ namespace EdgeSLAM {
 		long unsigned int mnRelocQuery;
 		int mnRelocWords;
 		float mRelocScore;
+		long unsigned int mnMergeQuery;
+		int mnMergeWords;
+		float mMergeScore;
+		long unsigned int mnPlaceRecognitionQuery;
+		int mnPlaceRecognitionWords;
+		float mPlaceRecognitionScore;
 
 		// Variables used by loop closing
 		cv::Mat mTcwGBA;
@@ -202,6 +221,22 @@ namespace EdgeSLAM {
 
 		Map* mpMap;
 		std::mutex mMutexConnections;
+
+		////V3
+		ConcurrentSet<KeyFrame*> mspMergeEdges;
+		std::vector <KeyFrame*> mvpLoopCandKFs;
+		std::vector <KeyFrame*> mvpMergeCandKFs;
+
+		// Variables used by merging
+		BaseSLAM::Optimization::SE3Quat mTcwMerge;
+		BaseSLAM::Optimization::SE3Quat mTcwBefMerge;
+		BaseSLAM::Optimization::SE3Quat mTwcBefMerge;
+		Eigen::Vector3f mVwbMerge;
+		Eigen::Vector3f mVwbBefMerge;
+		long unsigned int mnMergeCorrectedForKF;
+		long unsigned int mnMergeForKF;
+		long unsigned int mnBALocalForMerge;
+		float mfScaleMerge, mfScale;;
 	};
 }
 

@@ -17,7 +17,7 @@ namespace EdgeSLAM {
 		mnFirstKFid(pRefKF->mnId), mnFirstFrame(pRefKF->mnFrameId), nObs(0), nBoxObs(0), //mnTrackReferenceForFrame(0), mnLastFrameSeen(0),
 		mnBALocalForKF(0), mnFuseCandidateForKF(0), mnLoopPointForKF(0), mnCorrectedByKF(0), mnLabelID(0), mnObjectID(0), mnPlaneID(0), mnPlaneCount(0),
 		mnCorrectedReference(0), mnBAGlobalForKF(0), mpRefKF(pRefKF), mnVisible(1), mnFound(1), mbBad(false), mpObjectPoint(nullptr), mpConfidence(nullptr), mpSemanticLabel(nullptr),
-		mpReplaced(static_cast<MapPoint*>(NULL)), mfMinDistance(0), mfMaxDistance(0), mpMap(pMap), mnId(++pMap->mnNextMapPointID), mnLastUpdatedTime(ts)
+		mpReplaced(static_cast<MapPoint*>(NULL)), mfMinDistance(0), mfMaxDistance(0), mpMap(pMap), mnId(Map::mnNextMapPointID++), mnLastUpdatedTime(ts)
 	{
 		Pos.copyTo(mWorldPos);
 		mNormalVector = cv::Mat::zeros(3, 1, CV_32F);
@@ -31,7 +31,7 @@ namespace EdgeSLAM {
 		mnVisible(1), mnFound(1), mbBad(false), mpObjectPoint(nullptr), 
 		mpConfidence(nullptr), mpSemanticLabel(nullptr),
 		mpReplaced(static_cast<MapPoint*>(NULL)), 
-		mpMap(pMap), mnId(++pMap->mnNextMapPointID), mnLastUpdatedTime(-1)
+		mpMap(pMap), mnId(Map::mnNextMapPointID++), mnLastUpdatedTime(-1)
 	{
 		Pos.copyTo(mWorldPos);
 		cv::Mat Ow = pFrame->GetCameraCenter();
@@ -71,10 +71,25 @@ namespace EdgeSLAM {
 		return mNormalVector.clone();
 	}
 
+	void MapPoint::SetNormalVector(const cv::Mat& normal)
+	{
+		std::unique_lock<std::mutex> lock(mMutexPos);
+		mNormalVector = normal;
+	}
+
 	KeyFrame* MapPoint::GetReferenceKeyFrame()
 	{
 		std::unique_lock<std::mutex> lock(mMutexFeatures); 
 		return mpRefKF;
+	}
+
+	Map* MapPoint::GetMap(){
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		return mpMap;
+	}
+	void MapPoint::UpdateMap(Map* pMap){
+		std::unique_lock<std::mutex> lock(mMutexMap);
+		mpMap = pMap;
 	}
 
 	void MapPoint::AddObservation(KeyFrame* pKF, size_t idx)
