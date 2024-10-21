@@ -172,13 +172,12 @@ namespace EdgeSLAM {
 			mvpOrderedConnectedKeyFrames = std::vector<KeyFrame*>(lKFs.begin(), lKFs.end());
 			mvOrderedWeights = std::vector<int>(lWs.begin(), lWs.end());
 
-			if (mbFirstConnection && mnId != 0)
+			if (mbFirstConnection && mnId != mpMap->GetInitKFid())
 			{
 				mpParent = mvpOrderedConnectedKeyFrames.front();
 				mpParent->AddChild(this);
 				mbFirstConnection = false;
 			}
-
 		}
 	}
 	
@@ -365,7 +364,7 @@ namespace EdgeSLAM {
 	{
 		{
 			std::unique_lock<std::mutex> lock(mMutexConnections);
-			if (mnId == 0)
+			if (mnId == mpMap->GetInitKFid())
 				return;
 			else if (mbNotErase)
 			{

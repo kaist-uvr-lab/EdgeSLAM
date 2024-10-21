@@ -21,7 +21,7 @@ namespace BaseSLAM {
 namespace EdgeSLAM {
 
 	enum class UserState {
-		NoImages, NotEstimated, Success, Failed
+		NoImages, NotEstimated, Success, Failed, RECENTLY_LOST
 	};
 	
 	class Frame;
@@ -86,12 +86,13 @@ namespace EdgeSLAM {
 		int mnQuality;
 		int mnSkip;
 		int mnContentKFs;
-		
+		double mLostTimeStamp;
+
 		Camera* mpCamera;
 		CameraPose* mpCamPose;
 		CameraPose* mpDevicePose;
 		bool mbMapping, mbPLPOpt, mbIMU, mbDeviceTracking, mbBaseLocalMap, mbCommuTest, mbVOSyncTest, mbSaveTrajectory, mbAsyncTest, mbPlaneGBA, mbResetAR;
-		bool mbSave;
+		bool mbSave, mbErrMsg;
 
 		Frame* prevFrame;
 		std::vector<cv::Mat> vecTrajectories;
@@ -106,7 +107,7 @@ namespace EdgeSLAM {
 		cv::Mat Tcoord;
 		std::atomic<float> ScaleFactor;
 		std::atomic<bool> mbProgress, mbRemoved, mbNewKF;
-		std::atomic<int> mnUsed, mnLastKeyFrameID, mnPrevFrameID, mnCurrFrameID, mnLastRelocFrameId;
+		std::atomic<int> mnUsed, mnPrevFrameID, mnCurrFrameID, mnLastRelocFrameId;
 		std::atomic<int> mnDebugTrack, mnDebugSeg, mnDebugAR, mnDebugLabel, mnDebugPlane;
 		std::atomic<long long> mnLastSendedTime;
 		ConcurrentMap<int, std::string> QueueNotiMsg;

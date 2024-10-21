@@ -1,6 +1,7 @@
 #include <Visualizer.h>
 #include <SLAM.h>
 #include <Map.h>
+#include <MapManager.h>
 #include <MapPoint.h>
 #include <KeyFrame.h>
 #include <ObjectFrame.h>
@@ -299,53 +300,54 @@ namespace EdgeSLAM {
 			cv::Mat tempVis = mVisPoseGraph.clone();
 			//wean.copyTo(tempVis(cv::Rect(300, 500, wean.cols, wean.rows))); //floor plan
 
-			auto pMap = GetMap();
-			if (pMap) {
-				/*if (pMap->GetState() != MapState::Initialized)
-					continue;*/
+			cv::RNG mapRNG(12345);
+			auto spMaps = mpSystem->mpMapManager->GetAllMaps();
+			for (auto map : spMaps) {
+				if (map->IsBad())
+					continue;
+				cv::Scalar mapColor;
+				if (map->mnId == 0)
+					mapColor = cv::Scalar(0, 0, 0);
+				else
+					mapColor = (cv::Scalar(mapRNG.uniform(0, 255), mapRNG.uniform(0, 255), mapRNG.uniform(0, 255)));
 				{
 					////맵포인트 시각화
-					auto mmpMap = pMap->GetAllMapPoints();
-					
+					auto mmpMap = map->GetAllMapPoints();
+
 					for (auto iter = mmpMap.begin(); iter != mmpMap.end(); iter++) {
 						auto pMPi = *iter;// ->first;
 						if (!pMPi || pMPi->isBad())
 							continue;
 
-						//cv::Scalar color = cv::Scalar(0, 0, 0);
-						/*if (Segmentator::ObjectPoints.Count(pMPi->mnId)) {
-							auto obj = Segmentator::ObjectPoints.Get(pMPi->mnId);
-							if (obj) {
-								int label = obj->GetLabel()+1;
-								color = Segmentator::mvObjectLabelColors[label];
-							}
-						}*/
 						int label = pMPi->mnLabelID;
 						cv::Scalar color = Segmentator::mvObjectLabelColors[label];
 
 						cv::Mat x3D = pMPi->GetWorldPos();
 						cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
 						cv::Mat tempPt(tpt);
-						cv::Mat aaa = T*tempPt;
+						cv::Mat aaa = T * tempPt;
 						tpt.x = aaa.at<float>(0);
 						tpt.y = aaa.at<float>(1);
 						tpt += mVisMidPt;
-						cv::circle(tempVis, tpt, 1, color, -1);
+						if(label == 0)
+							cv::circle(tempVis, tpt, 1, mapColor, -1);
+						else
+							cv::circle(tempVis, tpt, 1, color, -1);
 
 						if (pMPi->mSetConnected.Size() > 0) {
-							cv::circle(tempVis, tpt, 3, cv::Scalar(255,255,0), 1);
+							cv::circle(tempVis, tpt, 3, cv::Scalar(255, 255, 0), 1);
 						}
 
 					}
 					std::vector<MapPoint*>().swap(mmpMap);
 				}
 				{
-					auto KFs = pMap->GetAllKeyFrames();
+					auto KFs = map->GetAllKeyFrames();
 					for (int i = 0, iend = KFs.size(); i < iend; i++) {
 						auto pKFi = KFs[i];
 						cv::Mat Ow = pKFi->GetCameraCenter();
 						cv::Scalar color = cv::Scalar(255, 0, 0);
-						if (pKFi->mnConnectedDevices > 1) {  
+						if (pKFi->mnConnectedDevices > 1) {
 							color.val[2] = 255;
 						}
 						else if (pKFi->mnConnectedDevices > 0) {
@@ -353,485 +355,12 @@ namespace EdgeSLAM {
 						}
 						cv::Point2f tpt = cv::Point2f(Ow.at<float>(mnAxis1) * mnVisScale, Ow.at<float>(mnAxis2) * mnVisScale);
 						cv::Mat tempPt(tpt);
-						cv::Mat aaa = T*tempPt;
+						cv::Mat aaa = T * tempPt;
 						tpt.x = aaa.at<float>(0);
 						tpt.y = aaa.at<float>(1);
 						tpt += mVisMidPt;
 						cv::circle(tempVis, tpt, 4, color, 1);
 					}
-				}
-				{
-					std::string keyword = "MapPoints";
-					if (mapVisDatas.Count(keyword)) {
-						cv::Mat lineDatas = mapVisDatas.Get(keyword);
-						for (int i = 0, iend = lineDatas.rows; i < iend; i++) {
-							cv::Mat tpt1 = lineDatas.row(i);
-							
-							cv::Mat pt1 = (cv::Mat_<float>(2, 1, CV_32F) << tpt1.at<float>(mnAxis1) * mnVisScale, tpt1.at<float>(mnAxis2) * mnVisScale);
-							
-							cv::Mat aaa1 = T * pt1;
-
-							cv::Point2f linePt1(aaa1);
-							linePt1 += mVisMidPt;
-							cv::circle(tempVis, linePt1, 3, cv::Scalar(0, 255, 255), 1);
-
-						}
-					}
-				}
-				{
-					std::string keyword = "MapLines";
-					if (mapVisDatas.Count(keyword)) {
-						cv::Mat lineDatas = mapVisDatas.Get(keyword);
-						for (int i = 0, iend = lineDatas.rows / 2; i < iend; i++) {
-							cv::Mat tpt1 = lineDatas.row(2*i);
-							cv::Mat tpt2 = lineDatas.row(2 * i+1);
-
-							cv::Mat pt1 = (cv::Mat_<float>(2, 1, CV_32F) << tpt1.at<float>(mnAxis1) * mnVisScale, tpt1.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat pt2 = (cv::Mat_<float>(2, 1, CV_32F) << tpt2.at<float>(mnAxis1) * mnVisScale, tpt2.at<float>(mnAxis2) * mnVisScale);
-
-							cv::Mat aaa1 = T * pt1;
-							cv::Mat aaa2 = T * pt2;
-
-							cv::Point2f linePt1(aaa1);
-							cv::Point2f linePt2(aaa2);
-							linePt1 += mVisMidPt;
-							linePt2 += mVisMidPt;
-							cv::line(tempVis, linePt1, linePt2, cv::Scalar(0, 0, 255), 3);
-							
-						}
-					}
-				}
-				{
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("OXRMAP"))
-							contentDatas = mpSystem->TemporalDatas2.Get("OXRMAP");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T * tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 4, cv::Scalar(0, 255, 255), -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("marker"))
-							contentDatas = mpSystem->TemporalDatas2.Get("marker");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 4, cv::Scalar(0, 255, 255), -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("GBAFloor"))
-							contentDatas = mpSystem->TemporalDatas2.Get("GBAFloor");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 3, cv::Scalar(0, 0, 255),-1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("GBAWall"))
-							contentDatas = mpSystem->TemporalDatas2.Get("GBAWall");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 3, cv::Scalar(255, 0, 0), -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("GBACeil"))
-							contentDatas = mpSystem->TemporalDatas2.Get("GBACeil");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 3, cv::Scalar(0, 255, 0), -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("GBAFloorOutlier"))
-							contentDatas = mpSystem->TemporalDatas2.Get("GBAFloorOutlier");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 4, cv::Scalar(125, 125, 125),-1);
-						}
-					}
-					
-					
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("path"))
-							contentDatas = mpSystem->TemporalDatas2.Get("path");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto temp = contentDatas[id];
-							auto x1 = temp.rowRange(0,3);
-							auto x2 = temp.rowRange(3,6);
-							
-							cv::Point2f tpt1 = cv::Point2f(x1.at<float>(mnAxis1) * mnVisScale, x1.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt1(tpt1);
-							cv::Mat aaa = T*tempPt1;
-							tpt1.x = aaa.at<float>(0);
-							tpt1.y = aaa.at<float>(1);
-							tpt1 += mVisMidPt;
-							
-							cv::Point2f tpt2 = cv::Point2f(x2.at<float>(mnAxis1) * mnVisScale, x2.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt2(tpt2);
-							cv::Mat bbb = T*tempPt2;
-							tpt2.x = bbb.at<float>(0);
-							tpt2.y = bbb.at<float>(1);
-							tpt2 += mVisMidPt;
-							cv::line(tempVis, tpt1, tpt2, cv::Scalar(255, 255, 0), 2);
-							//cv::circle(tempVis, tpt, 4, cv::Scalar(0, 255, 255), -1);
-						}
-					}
-
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("pathpos"))
-							contentDatas = mpSystem->TemporalDatas2.Get("pathpos");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 6, cv::Scalar(0, 255, 0));
-						}
-						//std::cout << "Path test = " << contentDatas.size() << std::endl;
-					}
-
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("content"))
-							contentDatas = mpSystem->TemporalDatas2.Get("content");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 5, cv::Scalar(0, 255, 255), -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("objnode"))
-							contentDatas = mpSystem->TemporalDatas2.Get("objnode");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T * tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 5, Segmentator::mvObjectLabelColors[id], -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("dynamic"))
-							contentDatas = mpSystem->TemporalDatas2.Get("dynamic");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T * tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 10, Segmentator::mvObjectLabelColors[id], -1);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						if (mpSystem->TemporalDatas2.Count("dynamic2"))
-							contentDatas = mpSystem->TemporalDatas2.Get("dynamic2");
-						cv::RNG rng(12345);
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							cv::Mat x3D = contentDatas[id];
-							//cv::Scalar color(rng.uniform(0, 255), rng.uniform(0, 255), rng.uniform(0, 255));
-							cv::Scalar color;
-							if (id == 0)
-								color = cv::Scalar(0, 0, 255);
-							if (id == 1)
-								color = cv::Scalar(255, 0, 0);
-							if (id == 2)
-								color = cv::Scalar(0, 255, 0);
-							for (int i = 0, iend = x3D.cols; i < iend; i++) {
-								cv::Mat tempX = x3D.col(i);
-								cv::Point2f tpt = cv::Point2f(tempX.at<float>(mnAxis1) * mnVisScale, tempX.at<float>(mnAxis2) * mnVisScale);
-								cv::Mat tempPt(tpt);
-								cv::Mat aaa = T * tempPt;
-								tpt.x = aaa.at<float>(0);
-								tpt.y = aaa.at<float>(1);
-								tpt += mVisMidPt;
-								cv::circle(tempVis, tpt, 3, color, -1);
-							}
-							
-						}
-					}
-					{
-					std::map<int, cv::Mat> contentDatas;
-					if (mpSystem->TemporalDatas2.Count("MovingObject"))
-						contentDatas = mpSystem->TemporalDatas2.Get("MovingObject");
-					for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-						int id = jter->first;
-						auto x3D = contentDatas[id];
-						cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-						cv::Mat tempPt(tpt);
-						cv::Mat aaa = T * tempPt;
-						tpt.x = aaa.at<float>(0);
-						tpt.y = aaa.at<float>(1);
-						tpt += mVisMidPt;
-						cv::circle(tempVis, tpt, 6, cv::Scalar(0, 0, 0), -1);
-					}
-					//std::cout << "Path test = " << contentDatas.size() << std::endl;
-					}
-
-					{
-						std::map<int, cv::Mat> contentDatas;
-						std::vector<cv::Point2f> vecPTs;
-						if (mpSystem->TemporalDatas2.Count("view"))
-							contentDatas = mpSystem->TemporalDatas2.Get("view");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto x3D = contentDatas[id];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T * tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							vecPTs.push_back(tpt);
-							//cv::circle(tempVis, tpt, 6, cv::Scalar(0, 0, 0), -1);
-						}
-						if (vecPTs.size() > 7) {
-							cv::line(tempVis, vecPTs[0], vecPTs[1], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[0], vecPTs[2], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[2], vecPTs[3], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[1], vecPTs[3], cv::Scalar(255, 0, 0), 2);
-
-							cv::line(tempVis, vecPTs[4], vecPTs[5], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[4], vecPTs[6], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[6], vecPTs[7], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[5], vecPTs[7], cv::Scalar(255, 0, 0), 2);
-
-							cv::line(tempVis, vecPTs[0], vecPTs[4], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[1], vecPTs[5], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[2], vecPTs[6], cv::Scalar(255, 0, 0), 2);
-							cv::line(tempVis, vecPTs[3], vecPTs[7], cv::Scalar(255, 0, 0), 2);
-						}
-					}
-					{
-						std::map<int, cv::Mat> contentDatas;
-						//std::vector<cv::Point2f> vecPTs;
-						if (mpSystem->TemporalDatas2.Count("view2"))
-							contentDatas = mpSystem->TemporalDatas2.Get("view2");
-						for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
-							int id = jter->first;
-							auto datas = contentDatas[id];
-							cv::Mat data1 = datas.row(0).t();
-							cv::Mat data2 = datas.row(1).t();
-							cv::Mat data3 = datas.row(2).t();
-							cv::Mat data4 = datas.row(3).t();
-							cv::Mat data5 = datas.row(4).t();
-
-							auto tpt1 = ConvertVisPt(T, data1);
-							auto tpt2 = ConvertVisPt(T, data2);
-							auto tpt3 = ConvertVisPt(T, data3);
-							auto tpt4 = ConvertVisPt(T, data4);
-							auto tpt5 = ConvertVisPt(T, data5);
-
-							/*cv::Point2f tpt1 = cv::Point2f(data1.at<float>(mnAxis1) * mnVisScale, data1.at<float>(mnAxis2) * mnVisScale);
-							cv::Point2f tpt2 = cv::Point2f(data2.at<float>(mnAxis1) * mnVisScale, data2.at<float>(mnAxis2) * mnVisScale);
-							cv::Point2f tpt3 = cv::Point2f(data3.at<float>(mnAxis1) * mnVisScale, data3.at<float>(mnAxis2) * mnVisScale);
-							cv::Point2f tpt4 = cv::Point2f(data4.at<float>(mnAxis1) * mnVisScale, data4.at<float>(mnAxis2) * mnVisScale);
-							cv::Point2f tpt5 = cv::Point2f(data5.at<float>(mnAxis1) * mnVisScale, data5.at<float>(mnAxis2) * mnVisScale);
-							tpt1 += mVisMidPt;
-							tpt2 += mVisMidPt;
-							tpt3 += mVisMidPt;
-							tpt4 += mVisMidPt;
-							tpt5 += mVisMidPt;*/
-
-							cv::line(tempVis, tpt1, tpt2, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt1, tpt3, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt1, tpt4, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt1, tpt5, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt2, tpt3, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt2, tpt4, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt5, tpt4, cv::Scalar(0, 255, 0), 2);
-							cv::line(tempVis, tpt5, tpt3, cv::Scalar(0, 255, 0), 2);
-						}
-					}
-					/*{
-						auto spObjectMaps = mpSystem->GlobalObjectMap.Get();
-						
-						for (auto oter = spObjectMaps.begin(), oend = spObjectMaps.end(); oter != oend; oter++) {
-							auto objMap = *oter;
-							auto spMPs = objMap->mspOPs.Get();
-							for(auto mter = spMPs.begin(), mend = spMPs.end(); mter != mend; mter++){
-								auto oMP = *mter;
-								cv::Mat x3D = oMP->GetWorldPos();
-								cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-								cv::Mat tempPt(tpt);
-								cv::Mat aaa = T * tempPt;
-								tpt.x = aaa.at<float>(0);
-								tpt.y = aaa.at<float>(1);
-								tpt += mVisMidPt;
-
-								cv::circle(tempVis, tpt, 3, cv::Scalar(0,0,0), -1);
-							}
-						}
-					}*/
-
-					/*std::map<int, cv::Mat> ARFoundationMPs;
-					if (mpSystem->TemporalDatas2.Count("ARFoundationMPs"))
-						ARFoundationMPs = mpSystem->TemporalDatas2.Get("ARFoundationMPs");
-					for (auto jter = ARFoundationMPs.begin(), jend = ARFoundationMPs.end(); jter != jend; jter++) {
-						int id = jter->first;
-						auto x3Ds = ARFoundationMPs[id];
-						for (int j = 0; j < x3Ds.cols; j++) {
-							cv::Mat x3D = x3Ds.col(j);
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-							cv::circle(tempVis, tpt, 4, cv::Scalar(0, 255, 255), -1);
-						}
-					}*/
-					/*std::map<int, cv::Mat> labelDatas;
-					if (mpSystem->TemporalDatas2.Count("label"))
-						labelDatas = mpSystem->TemporalDatas2.Get("label");
-					std::map<int, cv::Mat> mapDatas;
-					if (mpSystem->TemporalDatas2.Count("map"))
-						mapDatas = mpSystem->TemporalDatas2.Get("map");
-					for (auto jter = mapDatas.begin(), jend = mapDatas.end(); jter != jend; jter++) {
-						int id = jter->first;
-						if (labelDatas.count(id) == 0 || mapDatas.count(id) == 0)
-							continue;
-						auto x3D = mapDatas[id];
-						auto label = labelDatas[id].at<uchar>(0);
-						
-						cv::Scalar color = Segmentator::mvObjectLabelColors[label];
-						cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-						cv::Mat tempPt(tpt);
-						cv::Mat aaa = T*tempPt;
-						tpt.x = aaa.at<float>(0);
-						tpt.y = aaa.at<float>(1);
-						tpt += mVisMidPt;
-						cv::circle(tempVis, tpt, 1, color, -1);
-					}*/
-				}
-				{
-					////벽데이터 시각화
-
-					if (mpSystem->TemporalDatas.Count("floor")) {
-						auto vecDatas = mpSystem->TemporalDatas.Get("floor");
-						for (int j = 0; j < vecDatas.size(); j++) {
-							cv::Mat x3D = vecDatas[j];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-
-							cv::circle(tempVis, tpt, 3, planeColors[0], -1);
-						}
-					}
-
-					if (mpSystem->TemporalDatas.Count("wall")) {
-						auto vecDatas = mpSystem->TemporalDatas.Get("wall"); 
-						for (int j = 0; j < vecDatas.size(); j++) {
-							cv::Mat x3D = vecDatas[j];
-							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-							cv::Mat tempPt(tpt);
-							cv::Mat aaa = T*tempPt;
-							tpt.x = aaa.at<float>(0);
-							tpt.y = aaa.at<float>(1);
-							tpt += mVisMidPt;
-
-							cv::circle(tempVis, tpt, 3, planeColors[1], -1);
-						}
-					}
-
-					////벽데이터 시각화
-					//for (int i = 0, iend = 3; i < iend; i++) {
-					//	//auto vMPs = pMap->GetPlanarMPs(i);
-					//	auto vMPs = pMap->GetDepthMPs();
-					//	for (int j = 0; j < vMPs.size(); j++) {
-					//		cv::Mat x3D = vMPs[j];
-					//		cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-					//		tpt += mVisMidPt;
-					//		cv::circle(tempVis, tpt, 4, planeColors[i], -1);
-					//	}
-					//}
-
-					/*cv::Mat objMap = pMap->mObjectTest.Get().clone();
-					for (int i = 0; i < objMap.rows; i++) {
-						cv::Mat x3D = objMap.row(i).colRange(0,3);
-						int label = (int)objMap.at<float>(i, 3);
-						cv::Scalar color = Segmentator::mvObjectLabelColors[label];
-						cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
-						tpt += mVisMidPt;
-						cv::circle(tempVis, tpt, 4, color, -1);
-					}
-					objMap.release();*/
 				}
 			}
 
@@ -1186,10 +715,10 @@ namespace EdgeSLAM {
 		std::unique_lock<std::mutex> lockTemp(mMutexDoingProcess);
 		return mbDoingProcess;
 	}
-	void Visualizer::ResizeImage(cv::Mat src, cv::Mat& dst) {
+	void Visualizer::ResizeImage(const cv::Mat& src, cv::Mat& dst) {
 		cv::resize(src, dst, cv::Size(mnWidth / 2.0, mnHeight / 2.0));
 	}
-	void Visualizer::SetOutputImage(cv::Mat out, int type){
+	void Visualizer::SetOutputImage(const cv::Mat& out, int type){
 		std::unique_lock<std::mutex> lockTemp(mMutexOutput);
 		mvOutputImgs[type] = out.clone();
 		mvOutputChanged[type] = true;

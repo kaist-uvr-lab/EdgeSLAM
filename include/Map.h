@@ -18,6 +18,15 @@ namespace EdgeSLAM {
 	enum class MapState {
 		NoImages, NotInitialized, Initialized, NeedNewKeyFrame
 	};
+	enum class LocalMappingState {
+		idle = 0,
+		ongoing = 1
+	};
+	enum class LoopClosingState {
+		idle = 0,
+		ongoing = 1,
+		merged = 2
+	};
 	class Visualizer;
 	class MapPoint;
 	class TrackPoint;
@@ -98,11 +107,13 @@ namespace EdgeSLAM {
 		std::atomic<bool> mbStopped;
 		std::atomic<bool> mbStopRequested;
 		std::atomic<bool> mbNotStop;
-
+		std::atomic<long unsigned int> mnLastKeyFrameID;
 	public:
 		////Loop Closing
 		bool isRunningGBA();
 		bool isFinishedGBA();
+
+		long unsigned int mnId;
 
 		KeyFrame* mpMatchedKF;
 		std::vector<ConsistentGroup> mvConsistentGroups;
@@ -151,7 +162,7 @@ namespace EdgeSLAM {
 		int GetLastMapChange();
 		void SetLastMapChange(int currentChangeId);
 	protected:
-		long unsigned int mnId;
+		
 		std::atomic<long unsigned int> mnInitKFid, mnMaxKFid;
 		std::atomic<int> mnMapChange, mnMapChangeNotified;
 
@@ -167,6 +178,7 @@ namespace EdgeSLAM {
 		void SetState(MapState stat);
 		std::atomic<int> mnNumMappingFrames, mnNumLoopClosingFrames, mnNumPlaneEstimation;
 		std::list<MapPoint*> mlpNewMPs;
+		std::atomic<LoopClosingState> mLCState;
 	private:
 		MapState mState;
 		std::mutex mMutexState;

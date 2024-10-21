@@ -31,8 +31,8 @@ namespace EdgeSLAM {
 		//////////////////////
 		////output½Ã°¢È­
 	public:
-		void ResizeImage(cv::Mat src, cv::Mat& dst);
-		void SetOutputImage(cv::Mat out, int type);
+		void ResizeImage(const cv::Mat& src, cv::Mat& dst);
+		void SetOutputImage(const cv::Mat& out, int type);
 		cv::Mat GetOutputImage(int type);
 		bool isOutputTypeChanged(int type);
 		int mnWindowImgCols, mnWindowImgRows;

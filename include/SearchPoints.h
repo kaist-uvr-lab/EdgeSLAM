@@ -36,11 +36,14 @@ namespace EdgeSLAM {
 		static int SearchKeyByProjection(KeyFrame* pKF, cv::Mat Scw, const std::vector<MapPoint*> &vpPoints, std::vector<MapPoint*> &vpMatched, float thRadius = 10.0, float ratio = 1.0);
 		static int SearchMapByProjection(Frame *F, const std::vector<MapPoint*> &vpMapPoints, const std::vector<TrackPoint*> &vpTrackPoints, float thMaxDesc, float thMinDesc, float thRadius = 1.0, float thMatchRatio = 0.8, bool bCheckOri = true);
 		static int SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, cv::Mat F12, std::vector<std::pair<size_t, size_t> > &vMatchedPairs, float thRatio = 0.6, bool bCheckOri = false);
+		static int SearchForTriangulation(KeyFrame* pKF1, Frame* pF2, cv::Mat F12, std::vector<std::pair<size_t, size_t> >& vMatchedPairs, float thRatio = 0.6, bool bCheckOri = false);
 		static int Fuse(KeyFrame *pKF, const std::vector<MapPoint *> &vpMapPoints, const float th = 3.0);
 		static int Fuse(KeyFrame *pKF, cv::Mat Scw, const std::vector<MapPoint *> &vpPoints, std::vector<MapPoint *> &vpReplacePoint, float thRadius);
 		static bool CheckDistEpipolarLine(const cv::KeyPoint &kp1, const cv::KeyPoint &kp2, const cv::Mat &F12, const KeyFrame* pKF2);
 		static void ComputeThreeMaxima(std::vector<int>* histo, const int L, int &ind1, int &ind2, int &ind3);
 		static float RadiusByViewingCos(const float &viewCos);
+
+		static int SearchByOpticalFlow(Frame* pTarget, KeyFrame* pRef, const cv::Mat& gray1, const cv::Mat& gray2, std::vector<uchar>& vecFounds, std::vector<cv::Point2f>& vecCorners);
 
 		static int SearchKeyByPlane(KeyFrame* pKF, Frame* F, std::vector<std::pair<int, int>>& vecMatches, float thMinDesc = 50, float thMaxDesc = 100, float thRadius = 15.0, bool bCheckOri = true);
 		//V3

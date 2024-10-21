@@ -40,6 +40,9 @@ namespace EdgeSLAM {
 		void ChangeMap(Map* pMap);
 		void SetMapBad(Map* pMap);
 		void RemoveBadMaps();
+		std::set<Map*> GetAllMaps() {
+			return mspMaps.Get();
+		}
 	protected:
 		ConcurrentMap<std::string, Map*> mapDeviceMaps;
 		ConcurrentSet<Map*> mspMaps;

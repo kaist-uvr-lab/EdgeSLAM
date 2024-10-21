@@ -26,9 +26,9 @@ namespace EdgeSLAM {
 		static void CreatePointsOXR(KeyFrame* pRefKeyframe, KeyFrame* pCurKeyframe, Frame* pCurFrame, Map* pMap);
 
 		static void TrackSimulation(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, const cv::Mat& img, double ts);
-		static void Track(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, double ts);
+		static int Track(ThreadPool::ThreadPool* pool, SLAM* system, int id, std::string user, Frame* frame, double ts);
 		static bool TrackWithPrevFrame(Frame* prev, Frame* cur, float thMaxDesc, float thMinDesc);
-		static int  TrackWithLocalMap(LocalMap* localMap, User* user, Frame* cur, float thMaxDesc, float thMinDesc);
+		static bool  TrackWithLocalMap(LocalMap* localMap, User* user, Frame* cur, int& ninlier, float thMaxDesc, float thMinDesc);
 		static bool TrackWithKeyFrame(KeyFrame* ref, Frame* cur);
 		static int  Relocalization(Map* map, User* user, Frame* cur, float thMinDesc);
 

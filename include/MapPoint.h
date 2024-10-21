@@ -22,6 +22,7 @@ namespace EdgeSLAM {
 	class User;
 
 	class SemanticLabel;
+	class SemanticConfLabel;
 	class ObjectNode;
 	class ObjectBoundingBox;
 	class ObjectMapPoint;
@@ -114,6 +115,7 @@ namespace EdgeSLAM {
 		std::atomic<int> mnPlaneCount;
 		std::atomic<long long> mnLastUpdatedTime;
 
+		SemanticConfLabel* mpConfLabel;
 		SemanticLabel* mpSemanticLabel;
 		ObjectMapPoint* mpObjectPoint;
 		Confidence* mpConfidence;

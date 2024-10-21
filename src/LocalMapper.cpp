@@ -2,6 +2,7 @@
 #include <SLAM.h>
 #include <Camera.h>
 #include <LoopCloser.h>
+#include <LoopCloserV3.h>
 #include <KeyFrame.h>
 #include <Frame.h>
 #include <MapPoint.h>
@@ -73,7 +74,7 @@ namespace EdgeSLAM {
 			pMapper->KeyFrameCulling(map, targetKF);
 		}
 	
-		pool->EnqueueJob(LoopCloser::ProcessLoopClosing, system, map, targetKF);
+		pool->EnqueueJob(LoopCloserV3::ProcessLoopClosing, system, map, targetKF);
 		map->mnNumMappingFrames--;
 	}
 	
@@ -439,7 +440,13 @@ namespace EdgeSLAM {
 			std::vector<std::pair<size_t, size_t> > vMatchedIndices;
 
 			SearchPoints::SearchForTriangulation(targetKF, pKF2, F12, vMatchedIndices);
+			/*{
+				std::unique_lock<std::mutex> lock(mMutexMatches);
+				mapKFsMatches[std::make_pair(targetKF->mnId, pKF2->mnId)]=vMatchedIndices;
+			}*/
 			
+			//[std::make_pair(targetKF->mnId, pKF2->mnId)] = vMatchedIndices;
+
 			cv::Mat Rcw2 = pKF2->GetRotation();
 			cv::Mat Rwc2 = Rcw2.t();
 			cv::Mat tcw2 = pKF2->GetTranslation();
@@ -725,7 +732,7 @@ namespace EdgeSLAM {
 		for (std::vector<KeyFrame*>::iterator vit = vpLocalKeyFrames.begin(), vend = vpLocalKeyFrames.end(); vit != vend; vit++)
 		{
 			KeyFrame* pKF = *vit;
-			if (pKF->mnId == 0)
+			if (pKF->mnId == map->GetInitKFid() || pKF->isBad())
 				continue;
 			const std::vector<MapPoint*> vpMapPoints = pKF->GetMapPointMatches();
 

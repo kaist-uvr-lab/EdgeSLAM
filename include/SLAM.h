@@ -54,7 +54,7 @@ namespace EdgeSLAM {
 		MapManager* mpMapManager;
 		FeatureTracker* mpFeatureTracker;
 		KeyFrameDB* mpKeyFrameDB;
-		//Visualizer* mpVisualizer;
+		Visualizer* mpVisualizer;
 		DBoW3::Vocabulary* mpDBoWVoc;
 		//ORBVocabulary* mpDBoWVoc;
 	public:
@@ -78,12 +78,11 @@ namespace EdgeSLAM {
 		Map* GetMap(std::string name);
 		void RemoveMap(std::string name);
 
-		void VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid);
+		void VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color = cv::Scalar(255,255,0));
 		void RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data);
-		void VisualizeImage(std::string mapName, cv::Mat src, int vid);
+		void VisualizeImage(std::string mapName, const cv::Mat& src, int vid);
 
 		ConcurrentMap<std::string, User*> Users;
-		ConcurrentMap<std::string, Map*> Maps;
 		ConcurrentMap<std::string, int> MapQuality;
 		ConcurrentMap<std::string, std::vector<cv::Mat>> TemporalDatas;
 		ConcurrentMap<std::string, std::map<int, cv::Mat>> TemporalDatas2;

@@ -8,11 +8,22 @@ namespace EdgeSLAM {
 	Sim3Solver::Sim3Solver(KeyFrame* pKF1, KeyFrame* pKF2, const std::vector<MapPoint*> &vpMatched12, const bool bFixScale, std::vector<KeyFrame*> vpKeyFrameMatchedMP){
 		
 		bool bDifferentKFs = false;
+		
 		if (vpKeyFrameMatchedMP.empty())
 		{
 			bDifferentKFs = true;
 			vpKeyFrameMatchedMP = std::vector<KeyFrame*>(vpMatched12.size(), pKF2);
 		}
+
+		/*{
+			std::set<KeyFrame*> testSet;
+			for (auto kf : vpKeyFrameMatchedMP)
+			{
+				if (!testSet.count(kf))
+					testSet.insert(kf);
+			}
+			std::cout << "Sim3=DiffTest=" << testSet.size() << " " << vpKeyFrameMatchedMP.size() <<" == "<< bDifferentKFs << std::endl;
+		}*/
 		
 		mpKF1 = pKF1;
 		mpKF2 = pKF2;
@@ -51,16 +62,16 @@ namespace EdgeSLAM {
 					pKFm = vpKeyFrameMatchedMP[i1];
 
 				int indexKF1 = pMP1->GetIndexInKeyFrame(pKF1);
-				int indexKF2 = pMP2->GetIndexInKeyFrame(pKF2);
+				int indexKF2 = pMP2->GetIndexInKeyFrame(pKFm);
 
 				if (indexKF1<0 || indexKF2<0)
 					continue;
 
 				const cv::KeyPoint &kp1 = pKF1->mvKeysUn[indexKF1];
-				const cv::KeyPoint &kp2 = pKF2->mvKeysUn[indexKF2];
+				const cv::KeyPoint &kp2 = pKFm->mvKeysUn[indexKF2];
 
 				const float sigmaSquare1 = pKF1->mvLevelSigma2[kp1.octave];
-				const float sigmaSquare2 = pKF2->mvLevelSigma2[kp2.octave];
+				const float sigmaSquare2 = pKFm->mvLevelSigma2[kp2.octave];
 
 				mvnMaxError1.push_back(9.210*sigmaSquare1);
 				mvnMaxError2.push_back(9.210*sigmaSquare2);
@@ -157,6 +168,7 @@ namespace EdgeSLAM {
 				vAvailableIndices[randi] = vAvailableIndices.back();
 				vAvailableIndices.pop_back();
 			}
+			
 			ComputeSim3(P3Dc1i, P3Dc2i);
 			CheckInliers();
 			if (mnInliersi >= mnBestInliers)
@@ -191,6 +203,8 @@ namespace EdgeSLAM {
 		vbInliers = std::vector<bool>(mN1, false);
 		nInliers = 0;
 
+		//std::cout << "Sim3=Iterate=" << mN1 << " " << N << std::endl;
+
 		if (N < mRansacMinInliers)
 		{
 			bNoMore = true;
@@ -223,18 +237,15 @@ namespace EdgeSLAM {
 				int randi = range(g);
 
 				int idx = vAvailableIndices[randi];
-
-				P3Dc1i.col(i) = mvX3Dc1[idx];
-				P3Dc2i.col(i) = mvX3Dc2[idx];
-
+				mvX3Dc1[idx].copyTo(P3Dc1i.col(i));
+				mvX3Dc2[idx].copyTo(P3Dc2i.col(i));
 				vAvailableIndices[randi] = vAvailableIndices.back();
 				vAvailableIndices.pop_back();
 			}
 
 			ComputeSim3(P3Dc1i, P3Dc2i);
-
 			CheckInliers();
-
+						
 			if (mnInliersi >= mnBestInliers)
 			{
 				mvbBestInliers = mvbInliersi;
@@ -403,6 +414,8 @@ namespace EdgeSLAM {
 		Project(mvX3Dc2, vP2im1, mT12i, mK1);
 		Project(mvX3Dc1, vP1im2, mT21i, mK2);
 
+		//std::cout << mT12i << mT21i << std::endl;
+
 		mnInliersi = 0;
 
 		for (size_t i = 0; i<mvP1im1.size(); i++)
@@ -412,7 +425,7 @@ namespace EdgeSLAM {
 
 			const float err1 = dist1.dot(dist1);
 			const float err2 = dist2.dot(dist2);
-
+			//std::cout << err1 << " " << err2 << " " << mvnMaxError1[i] << " " << mvnMaxError2[i] << std::endl;
 			if (err1<mvnMaxError1[i] && err2<mvnMaxError2[i])
 			{
 				mvbInliersi[i] = true;

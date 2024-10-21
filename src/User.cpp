@@ -20,10 +20,10 @@ namespace EdgeSLAM {
 		userName(_user), mapName(_map), mState(UserState::NotEstimated), mnId(++nNextId), mbRequestedReset(false),
 		Rgyro(cv::Mat::eye(3, 3, CV_32FC1)), tacc(cv::Mat::zeros(3, 1, CV_32FC1)),
 		mnQuality((int)params.at<float>(11)), mnSkip((int)params.at<float>(12)), mnContentKFs((int)params.at<float>(13)),
-		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnLastKeyFrameID(-1), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1), mbMotionModel(false), mnVisID(0),
+		mbProgress(false), mbRemoved(false), mpRefKF(nullptr), mnUsed(0), mnPrevFrameID(-1), mnCurrFrameID(-1), mnLastRelocFrameId(-1000), mbMotionModel(false), mnVisID(0),
 		mnDebugTrack(0), mnDebugSeg(0), mnDebugAR(0), mnDebugLabel(0), mnDebugPlane(0), mnLastSendedTime(0), ScaleFactor(1.0),
 		mbMapping(vbFlags[0]), mbDeviceTracking(vbFlags[1]), mbIMU(vbFlags[2]), mbResetAR(vbFlags[3]), mbPLPOpt(vbFlags[9]),
-		mbPlaneGBA(vbFlags[4]), mbBaseLocalMap(vbFlags[5]), mbCommuTest(vbFlags[6]), mbVOSyncTest(vbFlags[7]), mbSave(vbFlags[8]),
+		mbPlaneGBA(vbFlags[4]), mbBaseLocalMap(vbFlags[5]), mbCommuTest(vbFlags[6]), mbVOSyncTest(vbFlags[7]), mbSave(vbFlags[8]), mbErrMsg(false),
 		mbSaveTrajectory(false), mbAsyncTest(false), mbNewKF(false)
 	{
 		int _w = (int)params.at<float>(0);
@@ -154,10 +154,9 @@ namespace EdgeSLAM {
 			mapLastSendedVOs.Clear();
 
 			//mnUsed = 0;
-			mnLastKeyFrameID = -1;
 			mnPrevFrameID = -1;
 			mnCurrFrameID = -1;
-			mnLastRelocFrameId = -1;
+			mnLastRelocFrameId = -1000;
 
 			mnLastSendedTime = 0;
 
@@ -167,6 +166,7 @@ namespace EdgeSLAM {
 			mnDebugPlane = 0;
 
 			mbNewKF = false;
+			mLostTimeStamp = DBL_MAX;
 		}
 	}
 

@@ -71,7 +71,7 @@ namespace EdgeSLAM {
 			auto vSE3 = new BaseSLAM::Optimization::VertexFrame();
 			vSE3->setEstimate(CommonUtils::DataConverter::toSE3Quat(pKF->GetPose()));
 			vSE3->setId(pKF->mnId);
-			vSE3->setFixed(pKF->mnId == 0);
+			vSE3->setFixed(pKF->mnId == pKF->GetMap()->GetInitKFid());
 			optimizer.addVertex(vSE3);
 			if (pKF->mnId > maxKFid)
 				maxKFid = pKF->mnId;
@@ -514,7 +514,7 @@ namespace EdgeSLAM {
 			auto vSE3 = new BaseSLAM::Optimization::VertexFrame();
 			vSE3->setEstimate(CommonUtils::DataConverter::toSE3Quat(pKFi->GetPose()));
 			vSE3->setId(pKFi->mnId);
-			vSE3->setFixed(pKFi->mnId == 0);
+			vSE3->setFixed(pKFi->mnId == pKFi->GetMap()->GetInitKFid());
 			optimizer.addVertex(vSE3);
 			if (pKFi->mnId > maxKFid)
 				maxKFid = pKFi->mnId;
@@ -764,7 +764,6 @@ namespace EdgeSLAM {
 
 		std::vector<MapPoint*> vpMPs;
 
-
 		g2o::SparseOptimizer optimizer;
 		auto linear_solver = std::make_unique<g2o::LinearSolverEigen<g2o::BlockSolver_6_3::PoseMatrixType>>();
 		auto block_solver = std::make_unique<g2o::BlockSolver_6_3>(std::move(linear_solver));
@@ -914,8 +913,8 @@ namespace EdgeSLAM {
 
 					auto e = new BaseSLAM::Optimization::EdgeSE3MonoFramePoint();
 
-					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
 					e->setMeasurement(obs);
 					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
 					e->setInformation(Eigen::Matrix2d::Identity() * invSigma2);
@@ -943,8 +942,8 @@ namespace EdgeSLAM {
 
 					auto e = new BaseSLAM::Optimization::EdgeSE3StereoFramePoint();
 
-					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
-					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setVertex(0, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(pKF->mnId)));
+					e->setVertex(1, dynamic_cast<g2o::OptimizableGraph::Vertex*>(optimizer.vertex(id)));
 					e->setMeasurement(obs);
 					const float& invSigma2 = pKF->mvInvLevelSigma2[kpUn.octave];
 					Eigen::Matrix3d Info = Eigen::Matrix3d::Identity() * invSigma2;
@@ -1246,7 +1245,7 @@ namespace EdgeSLAM {
 				VSim3->setEstimate(Siw);
 			}
 
-			if (pKF == pLoopKF)
+			if (pKF->mnId == pMap->GetInitKFid())
 				VSim3->setFixed(true);
 
 			VSim3->setId(nIDi);
@@ -1429,7 +1428,7 @@ namespace EdgeSLAM {
 		{
 			MapPoint* pMP = vpMPs[i];
 
-			if (pMP->isBad())
+			if (!pMP || pMP->isBad())
 				continue;
 
 			int nIDr;
@@ -1440,6 +1439,8 @@ namespace EdgeSLAM {
 			else
 			{
 				KeyFrame* pRefKF = pMP->GetReferenceKeyFrame();
+				if (!pRefKF || pRefKF->isBad())
+					std::cout << "OptimizeEssentialGraph::MP::GetReferenceFrame" << std::endl;
 				nIDr = pRefKF->mnId;
 			}
 

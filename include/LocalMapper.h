@@ -31,7 +31,7 @@ namespace EdgeSLAM {
 		void CreateNewMapPointsWithPlane(SLAM* system, std::string name, Map* map, KeyFrame* targetKF, long long ts, float th = 1.2);
 		void SearchInNeighbors(Map* map, KeyFrame* targetKF);
 		void KeyFrameCulling(Map* map, KeyFrame* targetKF);
-		
+
 		// Thread Synch
 		/*void RequestStop();
 		bool stopRequested();

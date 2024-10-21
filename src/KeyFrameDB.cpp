@@ -51,6 +51,30 @@ namespace EdgeSLAM {
 		mvInvertedFile.resize(mpVoc->size());
 	}
 
+	void KeyFrameDB::clearMap(Map* pMap) {
+		std::unique_lock<std::mutex> lock(mMutex);
+
+		// Erase elements in the Inverse File for the entry
+		for (auto vit = mvInvertedFile.begin(), vend = mvInvertedFile.end(); vit != vend; vit++)
+		{
+			// List of keyframes that share the word
+			std::list<KeyFrame*>& lKFs = *vit;
+
+			for (auto lit = lKFs.begin(), lend = lKFs.end(); lit != lend;)
+			{
+				KeyFrame* pKFi = *lit;
+				if (pMap == pKFi->GetMap())
+				{
+					lit = lKFs.erase(lit);
+					// Dont delete the KF because the class Map clean all the KF when it is destroyed
+				}
+				else
+				{
+					++lit;
+				}
+			}
+		}
+	}
 
 	std::vector<KeyFrame*> KeyFrameDB::DetectLoopCandidates(KeyFrame* pKF, float minScore)
 	{
@@ -189,15 +213,15 @@ namespace EdgeSLAM {
 			std::unique_lock<std::mutex> lock(mMutex);
 
 			spConnectedKF = pKF->GetConnectedKeyFrames();
-
+			
 			for (auto vit = pKF->mBowVec.begin(), vend = pKF->mBowVec.end(); vit != vend; vit++)
 			{
 				std::list<KeyFrame*>& lKFs = mvInvertedFile[vit->first];
 
 				for (auto lit = lKFs.begin(), lend = lKFs.end(); lit != lend; lit++)
 				{
+					//에러 발생하는 곳
 					KeyFrame* pKFi = *lit;
-
 					if (pKFi->mnPlaceRecognitionQuery != pKF->mnId)
 					{
 						pKFi->mnPlaceRecognitionWords = 0;
@@ -212,9 +236,10 @@ namespace EdgeSLAM {
 				}
 			}
 		}
+		
 		if (lKFsSharingWords.empty())
 			return;
-
+		
 		// Only compare against those keyframes that share enough words
 		int maxCommonWords = 0;
 		for (auto lit = lKFsSharingWords.begin(), lend = lKFsSharingWords.end(); lit != lend; lit++)
@@ -222,13 +247,13 @@ namespace EdgeSLAM {
 			if ((*lit)->mnPlaceRecognitionWords > maxCommonWords)
 				maxCommonWords = (*lit)->mnPlaceRecognitionWords;
 		}
-
+		
 		int minCommonWords = maxCommonWords * 0.8f;
 
 		std::list < std::pair<float, KeyFrame*> > lScoreAndMatch;
 
 		int nscores = 0;
-
+		
 		// Compute similarity score.
 		for (auto lit = lKFsSharingWords.begin(), lend = lKFsSharingWords.end(); lit != lend; lit++)
 		{
@@ -242,10 +267,10 @@ namespace EdgeSLAM {
 				lScoreAndMatch.push_back(std::make_pair(si, pKFi));
 			}
 		}
-
+		
 		if (lScoreAndMatch.empty())
 			return;
-
+		
 		std::list<std::pair<float, KeyFrame*> > lAccScoreAndMatch;
 		float bestAccScore = 0;
 
@@ -276,20 +301,21 @@ namespace EdgeSLAM {
 			if (accScore > bestAccScore)
 				bestAccScore = accScore;
 		}
-
+		
 		lAccScoreAndMatch.sort(compKeyFrameFirstInDB);
-
+		
 		vpLoopCand.reserve(nNumCandidates);
 		vpMergeCand.reserve(nNumCandidates);
 		std::set<KeyFrame*> spAlreadyAddedKF;
 		int i = 0;
 		auto it = lAccScoreAndMatch.begin();
-		while (i < lAccScoreAndMatch.size() && (vpLoopCand.size() < nNumCandidates || vpMergeCand.size() < nNumCandidates))
-		{
-			KeyFrame* pKFi = it->second;
-			if (pKFi->isBad())
-				continue;
+		
+		for (auto pair : lAccScoreAndMatch) {
+			auto pKFi = pair.second;
 
+			if (pKFi->isBad()) {
+				continue;
+			}
 			if (!spAlreadyAddedKF.count(pKFi))
 			{
 				if (pKF->GetMap() == pKFi->GetMap() && vpLoopCand.size() < nNumCandidates)
@@ -302,12 +328,37 @@ namespace EdgeSLAM {
 				}
 				spAlreadyAddedKF.insert(pKFi);
 			}
+			if (vpLoopCand.size() >= nNumCandidates || vpMergeCand.size() >= nNumCandidates)
+				break;
+		}
+		/*while (i < lAccScoreAndMatch.size() && (vpLoopCand.size() < nNumCandidates || vpMergeCand.size() < nNumCandidates))
+		{
+			KeyFrame* pKFi = it->second;
+			if (pKFi->isBad()){
+				std::cout << "DB::KF error" << std::endl;
+				continue;
+			}
+			if (!spAlreadyAddedKF.count(pKFi))
+			{
+				if (!pKFi->GetMap()){
+					std::cout << "DB::Map::Error1" << std::endl;
+				}
+				if (pKF->GetMap() == pKFi->GetMap() && vpLoopCand.size() < nNumCandidates)
+				{
+					vpLoopCand.push_back(pKFi);
+				}
+				else if (pKF->GetMap() != pKFi->GetMap() && vpMergeCand.size() < nNumCandidates && !pKFi->GetMap()->IsBad())
+				{
+					vpMergeCand.push_back(pKFi);
+				}
+				spAlreadyAddedKF.insert(pKFi);
+			}
 			i++;
 			it++;
-		}
-	}
+		}*/
+}
 
-	std::vector<KeyFrame*> KeyFrameDB::DetectRelocalizationCandidates(Frame *F)
+	std::vector<KeyFrame*> KeyFrameDB::DetectRelocalizationCandidates(Frame *F, Map* pMap)
 	{
 		std::list<KeyFrame*> lKFsSharingWords;
 
@@ -408,6 +459,10 @@ namespace EdgeSLAM {
 			if (si>minScoreToRetain)
 			{
 				KeyFrame* pKFi = it->second;
+
+				if (pKFi->GetMap() != pMap)
+					continue;
+
 				if (!spAlreadyAddedKF.count(pKFi))
 				{
 					vpRelocCandidates.push_back(pKFi);

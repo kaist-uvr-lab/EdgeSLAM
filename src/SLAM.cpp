@@ -88,11 +88,12 @@ namespace EdgeSLAM {
 			return;*/
 		if (w < 1 || h < 1 || w > 10000 || h > 10000)
 			return;
-		auto pMap = GetMap(name);
-		std::cout << "fine map " << pMap << std::endl;
+		auto pMap = mpMapManager->GetCurrentMap();
+		std::cout << "find map " << pMap << std::endl;
 		if (pMap && !pMap->mbVisualized) {
 			std::cout << "Create Map Visualizer :: START" << std::endl;
-			pMap->mpVisualizer = new Visualizer(this);
+			mpVisualizer = new Visualizer(this);
+			pMap->mpVisualizer = mpVisualizer;
 			std::cout << "1 = " <<w<<" "<<h << std::endl;
 			pMap->mpVisualizer->Init(w, h);
 			std::cout << "2" << std::endl;
@@ -112,21 +113,22 @@ namespace EdgeSLAM {
 	//////////////////Multi User and Map
 	void SLAM::CreateMap(std::string name, int nq) {
 		auto pNewMap = mpMapManager->CreateNewMap();
-		//auto pNewMap = new Map(mpKeyFrameDB, mpDBoWVoc);
-		AddMap(name, pNewMap);
-		MapQuality.Update(name, nq);
+		//AddMap(name, pNewMap);
+		//MapQuality.Update(name, nq);
 	}
 
 	void SLAM::CreateUser(std::string _user, std::string _map, const cv::Mat& params, std::vector<bool> vbFlags) {
 		auto pNewUser = new User(_user, _map, params, vbFlags);
-
-		pNewUser->SetMap(GetMap(_map));
+		auto pMap = mpMapManager->GetCurrentMap();
+		pNewUser->SetMap(pMap);
 		pNewUser->GetMap()->AddDevice(pNewUser);
+		AddMap(_user, pMap);
 		AddUser(_user, pNewUser);
 	}
 
 	bool SLAM::CheckMap(std::string str){
-		return Maps.Count(str) > 0;
+		return mpMapManager->CountMaps() > 0;
+		//return Maps.Count(str) > 0;
 		/*std::unique_lock<std::mutex> lock(mMutexMapList);
 		if (mmpMapList.count(str))
 			return true;
@@ -224,8 +226,9 @@ namespace EdgeSLAM {
 					}
 					continue;
 				}
-				Users.Erase(id);
+				RemoveMap(id);
 				user->GetMap()->RemoveDevice(user);
+				Users.Erase(id);
 				delete user;
 				bDelete = true;
 				std::cout << "Remove user = " << id << std::endl;
@@ -269,7 +272,7 @@ namespace EdgeSLAM {
 		}  
 	}
 
-	void SLAM::VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid)
+	void SLAM::VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color)
 	{
 		cv::Rect uRect(0, 0, src1.cols, src1.rows);
 		cv::Rect lRect(0, src1.rows, src1.cols, src1.rows);
@@ -280,10 +283,15 @@ namespace EdgeSLAM {
 		for (auto pair : vecMatches) {
 			auto pt1 = pair.first;
 			auto pt2 = pair.second;
-			cv::line(res, pt1, pt2 + lpt, cv::Scalar(255, 255, 0), 2);
+			cv::line(res, pt1, pt2 + lpt, color, 3);
+			cv::circle(res, pt1, 5, cv::Scalar(0, 0, 255), 2);
+			cv::circle(res, pt2+lpt, 5, cv::Scalar(0, 0, 255), 2);
 		}
+		if (vid < 0)
+			return;
 		cv::Mat vis1 = res(uRect);
 		cv::Mat vis2 = res(lRect);
+		
 		VisualizeImage(name, vis1, vid);
 		VisualizeImage(name, vis2, vid+1);
 	}
@@ -294,10 +302,16 @@ namespace EdgeSLAM {
 		auto pMap = GetMap(mapName);
 		pMap->mpVisualizer->RegisterVisualData(keyword, data);
 	}
-	void SLAM::VisualizeImage(std::string mapName, cv::Mat src, int vid) {
-		auto pMap = GetMap(mapName);
-		pMap->mpVisualizer->ResizeImage(src, src);
-		pMap->mpVisualizer->SetOutputImage(src, vid);
+	void SLAM::VisualizeImage(std::string mapName, const cv::Mat& src, int vid) {
+		//auto pMap = GetMap(mapName);
+		auto pMap = mpMapManager->GetCurrentMap();
+		cv::Mat dst;
+		pMap->mpVisualizer->ResizeImage(src, dst);
+		if (dst.channels() == 1) {
+			cv::cvtColor(dst, dst, cv::COLOR_GRAY2BGR);
+			dst.convertTo(dst, CV_8UC3);
+		}
+		pMap->mpVisualizer->SetOutputImage(dst, vid);
 	}
 
 	/*
@@ -511,24 +525,21 @@ namespace EdgeSLAM {
 		pUser->mnUsed--;
 	}
 	void SLAM::AddMap(std::string name, Map* pMap) {
-		Maps.Update(name, pMap);
+		if(CheckUser(name))
+			mpMapManager->AddMap(name, pMap);
+		//Maps.Update(name, pMap);
 		/*std::unique_lock<std::mutex> lock(mMutexMapList);
 		mmpMapList[name] = pMap;*/
 	}
 	Map* SLAM::GetMap(std::string name) {
-		if (Maps.Count(name))
-			return Maps.Get(name);
-		return nullptr;
-		/*std::unique_lock<std::mutex> lock(mMutexMapList);
-		if (mmpMapList.count(name)) {
-			return mmpMapList[name];
+		if (CheckUser(name)) {
+			return mpMapManager->GetMap(name);
 		}
-		return nullptr;*/
+		return mpMapManager->GetCurrentMap();
 	}
+	//맵의 사용자 연결 제거
 	void SLAM::RemoveMap(std::string name) {
-		if (Maps.Count(name))
-			Maps.Erase(name);
-		/*std::unique_lock<std::mutex> lock(mMutexMapList);
-		mmpMapList.erase(name);*/
+		if (CheckUser(name))
+			mpMapManager->EraseMap(name);
 	}
 }

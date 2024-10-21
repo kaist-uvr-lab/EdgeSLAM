@@ -13,12 +13,13 @@ namespace EdgeSLAM {
 
 	Map::Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, bool bFixScale)
 		//Map::Map(DBoW3::Vocabulary* voc, bool bFixScale)
-		:mnMaxKFid(0), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), mState(MapState::NoImages), mpVoc(voc),
+		:mnMaxKFid(0), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), 
+		mState(MapState::NoImages), mLCState(LoopClosingState::idle), mpVoc(voc),
 		mbResetRequested(false), mbFinishRequested(false), mbFinished(false),
 		mbAbortBA(false), mbStopped(false), mbStopRequested(false), mbNotStop(false),
 		mpMatchedKF(nullptr), mnLastLoopKFid(0), mbRunningGBA(false), mbFinishedGBA(true),
 		mbStopGBA(false), mpThreadGBA(nullptr), mbFixScale(bFixScale), mnFullBAIdx(0), mbVisualized(false), mpKeyFrameDB(pDB),
-		mIsInUse(false), mbBad(false), mnInitKFid(0), mnId(mnNextMapID++),
+		mIsInUse(false), mbBad(false), mnInitKFid(0), mnId(mnNextMapID++), mnLastKeyFrameID(-1),
 		mnMapChange(0), mnMapChangeNotified(0), mpFirstRegionKF(nullptr), mpKFinitial(nullptr),
 		mnLoopNumCoincidences(0), mnLoopNumNotFound(0), mpLoopLastCurrentKF(nullptr), mpLoopMatchedKF(nullptr)
 	{
@@ -28,12 +29,13 @@ namespace EdgeSLAM {
 	}
 
 	Map::Map(KeyFrameDB* pDB, DBoW3::Vocabulary* voc, unsigned long int initKFid, bool bFixScale)
-		:mnMaxKFid(initKFid), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), mState(MapState::NoImages), mpVoc(voc),
+		:mnMaxKFid(initKFid), mnBigChangeIdx(0), mnNumMappingFrames(0), mnNumLoopClosingFrames(0), mnNumPlaneEstimation(0), 
+		mState(MapState::NoImages), mLCState(LoopClosingState::idle), mpVoc(voc),
 		mbResetRequested(false), mbFinishRequested(false), mbFinished(false),
 		mbAbortBA(false), mbStopped(false), mbStopRequested(false), mbNotStop(false),
 		mpMatchedKF(nullptr), mnLastLoopKFid(0), mbRunningGBA(false), mbFinishedGBA(true),
 		mbStopGBA(false), mpThreadGBA(nullptr), mbFixScale(bFixScale), mnFullBAIdx(0), mbVisualized(false), mpKeyFrameDB(pDB),
-		mIsInUse(false), mbBad(false), mnInitKFid(initKFid), mnId(mnNextMapID++),
+		mIsInUse(false), mbBad(false), mnInitKFid(initKFid), mnId(mnNextMapID++), mnLastKeyFrameID(-1),
 		mnMapChange(0), mnMapChangeNotified(0), mpFirstRegionKF(nullptr), mpKFinitial(nullptr),
 		mnLoopNumCoincidences(0), mnLoopNumNotFound(0), mpLoopLastCurrentKF(nullptr), mpLoopMatchedKF(nullptr)
 	{}
@@ -56,31 +58,47 @@ namespace EdgeSLAM {
 		std::unique_lock<std::mutex> lock(mMutexState);
 		return mState;
 	}
+	
 	void Map::SetState(MapState stat) {
 		std::unique_lock<std::mutex> lock(mMutexState);
 		mState = stat;
 	}
-
+	
 	//리셋 조건 : 맵에 접속 1 && 키프레임수 5 이하일 때 트래킹 실패하면
 	void Map::Reset() {
 		auto devices = mSetConnectedDevices.Get();
 		for (auto d : devices) {
 			d->mbRequestedReset = true;
 		}
-		mpKeyFrameDB->clear();
-		mnNextKeyFrameID = 0;
-		mnNextMapPointID = 0;
+
+		/*auto mmpKFs = mmpKeyFrames.Get();
+		for (auto pair : mmpKFs) {
+			auto pKF = pair.second;
+			pKF->UpdateMap(nullptr);
+		}*/
 
 		mspMapPoints.Clear();
 		mmpKeyFrames.Clear();
-
+		mnMaxKFid = mnInitKFid.load();
+		mnLastKeyFrameID = -1;
 		mvpKeyFrameOrigins.clear();
-		mnNextKeyFrameID = 0;
-		mnNextMapPointID = 0;
 		mlpNewMPs.clear();
 		mState = MapState::NoImages;
 
 		//기기 리셋 필요함.
+	}
+	void Map::clear()
+	{
+		auto mmpKFs = mmpKeyFrames.Get();
+		for (auto pair : mmpKFs) {
+			auto pKF = pair.second;
+			pKF->UpdateMap(nullptr);
+		}
+
+		mspMapPoints.Clear();
+		mmpKeyFrames.Clear();
+		mnMaxKFid = mnInitKFid.load();
+		mnLastKeyFrameID = -1;
 	}
 
 	void Map::AddDevice(User* _user){
@@ -109,6 +127,10 @@ namespace EdgeSLAM {
 
 	void Map::AddKeyFrame(KeyFrame* pF){
 		int id = pF->mnId;
+		if (mmpKeyFrames.Size() == 0){
+			mpKFinitial = pF;
+			mnInitKFid = id;
+		}
 		if (!mmpKeyFrames.Count(id)) {
 			mmpKeyFrames.Update(id, pF);
 		}
@@ -228,18 +250,7 @@ namespace EdgeSLAM {
 		return mbBad;
 	}
 
-	void Map::clear()
-	{
-		auto mmpKFs = mmpKeyFrames.Get();
-		for (auto pair : mmpKFs) {
-			auto pKF = pair.second;
-			pKF->UpdateMap(nullptr);
-		}
-		
-		mspMapPoints.Clear();
-		mmpKeyFrames.Clear();
-		mnMaxKFid = mnInitKFid.load();
-	}
+	
 
 	//////////////Thread sync
 	void Map::RequestStop()

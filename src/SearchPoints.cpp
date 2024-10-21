@@ -7,6 +7,7 @@
 #include <ObjectFrame.h>
 #include <Optimize/Sim3.h>
 #include <DataConverter.h>
+#include <Utils_Geometry.h>
 
 namespace EdgeSLAM {
 	const int SearchPoints::HISTO_LENGTH = 30;
@@ -345,6 +346,71 @@ namespace EdgeSLAM {
 		}
 		return nmatches;
 	}
+
+	//pF가 target, pKF가 reference
+	int SearchPoints::SearchByOpticalFlow(Frame* pTarget, KeyFrame* pRef, const cv::Mat& gray1, const cv::Mat& gray2, std::vector<uchar>& vecFounds, std::vector<cv::Point2f>& vecCorners) {
+		std::vector<cv::Point2f> vecFrameCorners;
+		std::vector<int> idxs;
+		for (int i = 0; i < pTarget->N; i++) {
+			vecFrameCorners.push_back(pTarget->mvKeys[i].pt);
+		}
+		
+		if (vecFrameCorners.size() < 10)
+			return 0;
+
+		int win_size = 10;
+		cv::calcOpticalFlowPyrLK(
+			gray1,                         // Previous image
+			gray2,                         // Next image
+			vecFrameCorners,                     // Previous set of corners (from imgA)
+			vecCorners,                     // Next set of corners (from imgB)
+			vecFounds,               // Output vector, each is 1 for tracked
+			cv::noArray(),                // Output vector, lists errors (optional)
+			cv::Size(win_size * 2 + 1, win_size * 2 + 1),  // Search window size
+			5,                            // Maximum pyramid level to construct
+			cv::TermCriteria(
+				cv::TermCriteria::MAX_ITER | cv::TermCriteria::EPS,
+				20,                         // Maximum number of iterations
+				0.3                         // Minimum change per iteration
+			)
+		);
+
+		//에피폴라 제약을 이용한 매칭 에러 체크
+		cv::Mat T1 = pTarget->GetPose();
+		cv::Mat R1 = T1.rowRange(0, 3).colRange(0, 3);
+		cv::Mat t1 = T1.rowRange(0, 3).col(3);
+		const cv::Mat T2 = pRef->GetPose();
+		cv::Mat R2 = T2.rowRange(0, 3).colRange(0, 3);
+		cv::Mat t2 = T2.rowRange(0, 3).col(3);
+		const cv::Mat K1 = pTarget->K.clone();
+		const cv::Mat K2 = pRef->K.clone();
+		cv::Mat F12 = CommonUtils::Geometry::ComputeF12(R1, t1, R2, t2, K1, K2);
+
+		int res = 0;
+		for (int i = 0; i < vecFounds.size(); ++i) {
+			if (!vecFounds[i]) {
+				continue;
+			}
+			auto framePt = vecFrameCorners[i];
+			auto boxframePt = vecCorners[i];
+
+			auto kp = pTarget->mvKeys[i];
+
+			//디스크립터 계산용. 
+			/*if (boxframePt.x < 20 || boxframePt.x >= cgray.cols - 20 || boxframePt.y < 20 || boxframePt.y >= cgray.rows - 20){
+				vecFounds[i] = true;
+				continue;
+			}*/
+			//epipolar 제약
+			if (!CommonUtils::Geometry::CheckDistEpipolarLine(framePt, boxframePt, F12, pTarget->mvLevelSigma2[kp.octave])){
+				vecFounds[i] = true;
+				continue;
+			}
+			res++;
+		}
+		return res;
+	}
+
 	int SearchPoints::SearchKeyByPlane(KeyFrame* prev, Frame* curr, std::vector<std::pair<int, int>>& vecMatches, float thMinDesc, float thMaxDesc, float thRadius, bool bCheckOri) {
 		int nmatches = 0;
 
@@ -1163,6 +1229,162 @@ namespace EdgeSLAM {
 		return nFound;
 	}
 
+	int SearchPoints::SearchForTriangulation(KeyFrame* pKF1, Frame* pKF2, cv::Mat F12, std::vector<std::pair<size_t, size_t> >& vMatchedPairs, float thRatio, bool bCheckOri) {
+
+		const DBoW3::FeatureVector& vFeatVec1 = pKF1->mFeatVec;
+		const DBoW3::FeatureVector& vFeatVec2 = pKF2->mFeatVec;
+
+		//Compute epipole in second image
+		cv::Mat Cw = pKF1->GetCameraCenter();
+		cv::Mat R2w = pKF2->GetRotation();
+		cv::Mat t2w = pKF2->GetTranslation();
+		cv::Mat C2 = R2w * Cw + t2w;
+		const float invz = 1.0f / C2.at<float>(2);
+		const float ex = pKF2->fx * C2.at<float>(0) * invz + pKF2->cx;
+		const float ey = pKF2->fy * C2.at<float>(1) * invz + pKF2->cy;
+
+		// Find matches between not tracked keypoints
+		// Matching speed-up by ORB Vocabulary
+		// Compare only ORB that share the same node
+
+		int nmatches = 0;
+		std::vector<bool> vbMatched2(pKF2->N, false);
+		std::vector<int> vMatches12(pKF1->N, -1);
+
+		std::vector<int> rotHist[HISTO_LENGTH];
+		/*for (int i = 0; i<HISTO_LENGTH; i++)
+			rotHist[i].reserve(500);*/
+
+		const float factor = 1.0f / HISTO_LENGTH;
+
+		DBoW3::FeatureVector::const_iterator f1it = vFeatVec1.begin();
+		DBoW3::FeatureVector::const_iterator f2it = vFeatVec2.begin();
+		DBoW3::FeatureVector::const_iterator f1end = vFeatVec1.end();
+		DBoW3::FeatureVector::const_iterator f2end = vFeatVec2.end();
+
+		while (f1it != f1end && f2it != f2end)
+		{
+			if (f1it->first == f2it->first)
+			{
+				for (size_t i1 = 0, iend1 = f1it->second.size(); i1 < iend1; i1++)
+				{
+					const size_t idx1 = f1it->second[i1];
+
+					MapPoint* pMP1 = pKF1->GetMapPoint(idx1);
+
+					// If there is already a MapPoint skip
+					if (pMP1)
+						continue;
+
+					const cv::KeyPoint& kp1 = pKF1->mvKeysUn[idx1];
+
+					const cv::Mat& d1 = pKF1->mDescriptors.row(idx1);
+
+					int bestDist = Matcher->min_descriptor_distance;
+					int bestIdx2 = -1;
+
+					for (size_t i2 = 0, iend2 = f2it->second.size(); i2 < iend2; i2++)
+					{
+						size_t idx2 = f2it->second[i2];
+
+						if (!pKF2->mvbOutliers[idx2] || vbMatched2[idx2])
+							continue;
+
+						//MapPoint* pMP2 = pKF2->mvpMapPoints[idx2];
+						//// If we have already matched or there is a MapPoint skip
+						//if (vbMatched2[idx2] || pMP2)
+						//	continue;
+
+						const cv::Mat& d2 = pKF2->mDescriptors.row(idx2);
+
+						const int dist = (int)Matcher->DescriptorDistance(d1, d2);
+
+						if (dist > Matcher->min_descriptor_distance || dist > bestDist)
+							continue;
+
+						const cv::KeyPoint& kp2 = pKF2->mvKeysUn[idx2];
+
+						{
+							const float distex = ex - kp2.pt.x;
+							const float distey = ey - kp2.pt.y;
+							if (distex * distex + distey * distey < 100 * pKF2->mvScaleFactors[kp2.octave])
+								continue;
+						}
+
+						if ((kp1, kp2, F12, pKF2))
+						{
+							bestIdx2 = idx2;
+							bestDist = dist;
+						}
+					}
+
+					if (bestIdx2 >= 0)
+					{
+						const cv::KeyPoint& kp2 = pKF2->mvKeysUn[bestIdx2];
+						vMatches12[idx1] = bestIdx2;
+						nmatches++;
+
+						if (bCheckOri)
+						{
+							float rot = kp1.angle - kp2.angle;
+							if (rot < 0.0)
+								rot += 360.0f;
+							int bin = round(rot * factor);
+							if (bin == HISTO_LENGTH)
+								bin = 0;
+							assert(bin >= 0 && bin < HISTO_LENGTH);
+							rotHist[bin].push_back(idx1);
+						}
+					}
+				}
+
+				f1it++;
+				f2it++;
+			}
+			else if (f1it->first < f2it->first)
+			{
+				f1it = vFeatVec1.lower_bound(f2it->first);
+			}
+			else
+			{
+				f2it = vFeatVec2.lower_bound(f1it->first);
+			}
+		}
+
+		if (bCheckOri)
+		{
+			int ind1 = -1;
+			int ind2 = -1;
+			int ind3 = -1;
+
+			ComputeThreeMaxima(rotHist, HISTO_LENGTH, ind1, ind2, ind3);
+
+			for (int i = 0; i < HISTO_LENGTH; i++)
+			{
+				if (i == ind1 || i == ind2 || i == ind3)
+					continue;
+				for (size_t j = 0, jend = rotHist[i].size(); j < jend; j++)
+				{
+					vMatches12[rotHist[i][j]] = -1;
+					nmatches--;
+				}
+			}
+
+		}
+
+		vMatchedPairs.clear();
+		vMatchedPairs.reserve(nmatches);
+
+		for (size_t i = 0, iend = vMatches12.size(); i < iend; i++)
+		{
+			if (vMatches12[i] < 0)
+				continue;
+			vMatchedPairs.push_back(std::make_pair(i, vMatches12[i]));
+		}
+
+		return nmatches;
+	}
+
 	int SearchPoints::SearchForTriangulation(KeyFrame *pKF1, KeyFrame *pKF2, cv::Mat F12, std::vector<std::pair<size_t, size_t> > &vMatchedPairs, float thRatio, bool bCheckOri) {
 		
 		const DBoW3::FeatureVector &vFeatVec1 = pKF1->mFeatVec;
@@ -1243,7 +1465,7 @@ namespace EdgeSLAM {
 								continue;
 						}
 
-						if (CheckDistEpipolarLine(kp1, kp2, F12, pKF2))
+						if (  (kp1, kp2, F12, pKF2))
 						{
 							bestIdx2 = idx2;
 							bestDist = dist;

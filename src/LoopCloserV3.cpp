@@ -3,6 +3,7 @@
 #include <SLAM.h>
 #include <MapManager.h>
 #include <Map.h>
+#include <User.h>
 #include <Camera.h>
 #include <KeyFrame.h>
 #include <MapPoint.h> 
@@ -38,6 +39,8 @@ namespace EdgeSLAM {
 		bool bMergeDetected = false;
         bool bLoopDetected = false;
 		bool bFindedRegion = pLoopCloser->NewDetectCommonRegions(kf, pKeyFrameDB, bMergeDetected, bLoopDetected);
+
+        //std::cout << "LoopV3Test = " <<map->mnId<<"=="<< bMergeDetected << " " << bLoopDetected << " == " << map->GetAllKeyFrames().size() << std::endl;
 
 		if (bFindedRegion) {
 			if (bMergeDetected) {
@@ -108,8 +111,6 @@ namespace EdgeSLAM {
 		kf->SetNotErase();
 		kf->mbCurrentPlaceRecognition = true;
 
-		return true;
-
 		if (pLastMap->GetAllKeyFrames().size() < 12)
 		{
 			// cout << "LoopClousure: Stereo KF inserted without check, map is small: " << mpCurrentKF->mnId << endl;
@@ -123,6 +124,7 @@ namespace EdgeSLAM {
 		
 		if (pLastMap->mnLoopNumCoincidences > 0)
 		{
+            std::cout << "LoopV3::LoopCoincidences::start" << std::endl;
 			bCheckSpatial = true;
 			// Find from the last KF candidates
 			BaseSLAM::Optimization::SE3Quat mTcl = CommonUtils::DataConverter::toSE3Quat(kf->GetPose() * kf->GetPoseInverse());;
@@ -170,6 +172,7 @@ namespace EdgeSLAM {
         bool bMergeDetectedInKF = false;
         if (mnMergeNumCoincidences > 0)
         {
+            std::cout << "LoopV3::MergeCoincidences::start" << std::endl;
             // Find from the last KF candidates
             BaseSLAM::Optimization::SE3Quat mTcl = CommonUtils::DataConverter::toSE3Quat(kf->GetPose() * mpMergeLastCurrentKF->GetPoseInverse());
 
@@ -209,6 +212,7 @@ namespace EdgeSLAM {
 
             }
         }
+        
         if (bMergeDetected || bLoopDetected)
         {
             pKeyFrameDB->add(kf);
@@ -223,7 +227,9 @@ namespace EdgeSLAM {
         if (!bMergeDetectedInKF || !bLoopDetectedInKF)
         {
             // Search in BoW
+            //std::cout << "LoopV3::DetectNBestCandidates::Start" << std::endl;
             pKeyFrameDB->DetectNBestCandidates(kf, vpLoopBowCand, vpMergeBowCand, 3);
+            //std::cout << "LoopV3::DetectNBestCandidates::" << vpLoopBowCand.size() << " " << vpMergeBowCand.size() << std::endl;
         }
 
         // Check the BoW candidates if the geometric candidate list is empty
@@ -231,11 +237,14 @@ namespace EdgeSLAM {
         if (!bLoopDetectedInKF && !vpLoopBowCand.empty())
         {
             bLoopDetected = DetectCommonRegionsFromBoW(kf, vpLoopBowCand, pLastMap->mpLoopMatchedKF, pLastMap->mpLoopLastCurrentKF, pLastMap->mg2oLoopSlw, pLastMap->mnLoopNumCoincidences, pLastMap->mvpLoopMPs, pLastMap->mvpLoopMatchedMPs);
+            //std::cout << "LoopV3::DetectCommonRegionsFromBoW::Loop::" <<bLoopDetected<< std::endl;
         }
         // Merge candidates
         if (!bMergeDetectedInKF && !vpMergeBowCand.empty())
-        {
+        {   
+            //std::cout << "Merge Test Start" << std::endl;
             bMergeDetected = DetectCommonRegionsFromBoW(kf, vpMergeBowCand, mpMergeMatchedKF, mpMergeLastCurrentKF, mg2oMergeSlw, mnMergeNumCoincidences, mvpMergeMPs, mvpMergeMatchedMPs);
+            //std::cout << "LoopV3::DetectCommonRegionsFromBoW::Merge::" << bMergeDetected << std::endl;
         }
 
         pKeyFrameDB->add(kf);
@@ -268,7 +277,7 @@ namespace EdgeSLAM {
         int nNumCovisibles = 10;
 
         // Varibles to select the best numbe
-        KeyFrame* pBestMatchedKF;
+        KeyFrame* pBestMatchedKF = nullptr;
         int nBestMatchesReproj = 0;
         int nBestNumCoindicendes = 0;
         BaseSLAM::Optimization::Sim3 g2oBestScw;
@@ -336,6 +345,7 @@ namespace EdgeSLAM {
                     continue;
 
                 int num = SearchPoints::SearchKeyFrameByBoW(pKF, vpCovKFi[j], vvpMatchedMPs[j],0.9);
+                
                 if (num > nMostBoWNumMatches)
                 {
                     nMostBoWNumMatches = num;
@@ -363,7 +373,7 @@ namespace EdgeSLAM {
             }
 
             //pMostBoWMatchesKF = vpCovKFi[pMostBoWMatchesKF];
-
+            
             if (numBoWMatches >= nBoWMatches) // TODO pick a good threshold
             {
                 // Geometric validation
@@ -373,9 +383,9 @@ namespace EdgeSLAM {
                 solver.SetRansacParameters(0.99, nBoWInliers, 300); // at least 15 inliers
 
                 bool bNoMore = false;
+                bool bConverge = false;
                 std::vector<bool> vbInliers;
                 int nInliers;
-                bool bConverge = false;
                 cv::Mat mTcm;
                 while (!bConverge && !bNoMore)
                 {
@@ -433,7 +443,8 @@ namespace EdgeSLAM {
                     std::vector<KeyFrame*> vpMatchedKF;
                     vpMatchedKF.resize(pKF->GetMapPointMatches().size(), static_cast<KeyFrame*>(NULL));
                     int numProjMatches = SearchPoints::SearchByProjection(pKF, CommonUtils::DataConverter::toCvMat(mScw), vpMapPoints, vpKeyFrames, vpMatchedMP, vpMatchedKF, 8, 1.5);
-                    //cout <<"BoW: " << numProjMatches << " matches between " << vpMapPoints.size() << " points with coarse Sim3" << endl;
+                    
+                    //std::cout <<"BoW: " << numProjMatches << " matches between " << vpMapPoints.size() << " points with coarse Sim3" << std::endl;
 
                     if (numProjMatches >= nProjMatches)
                     {
@@ -540,18 +551,26 @@ namespace EdgeSLAM {
                 }
                 /*else
                 {
+                    std::cout << "LoopV3=Sim3=Converge=" << bConverge << std::endl;
+                }*/
+
+                /*else
+                {
                     Verbose::PrintMess("BoW candidate: it don't match with the current one", Verbose::VERBOSITY_DEBUG);
                 }*/
             }
             index++;
         }
-
+        
+        //std::cout << "TEST=" << nBestMatchesReproj << " " << nBestNumCoindicendes << std::endl;
+        
         if (nBestMatchesReproj > 0)
         {
             pLastCurrentKF = pKF;
             nNumCoincidences = nBestNumCoindicendes;
             pMatchedKF2 = pBestMatchedKF;
-            pMatchedKF2->SetNotErase();
+            if(pBestMatchedKF)
+                pMatchedKF2->SetNotErase();
             g2oScw = g2oBestScw;
             vpMPs = vpBestMapPoints;
             vpMatchedMPs = vpBestMatchedMapPoints;
@@ -719,6 +738,8 @@ namespace EdgeSLAM {
         // Later, the elements of the current map will be transform to the new active map reference, in order to keep real time tracking
         Map* pCurrentMap = pKF->GetMap();
         Map* pMergeMap = mpMergeMatchedKF->GetMap();
+
+        pMergeMap->mnNumLoopClosingFrames++;
 
         //std::cout << "Merge local, Active map: " << pCurrentMap->GetId() << std::endl;
         //std::cout << "Merge local, Non-Active map: " << pMergeMap->GetId() << std::endl;
@@ -895,6 +916,8 @@ namespace EdgeSLAM {
             itMP++;
         }
        
+        int nBeforeKF = pMergeMap->GetAllKeyFrames().size();
+        int nBeforeID = pMergeMap->mnId;
         {
             std::unique_lock<std::mutex> currentLock(pCurrentMap->mMutexMapUpdate); // We update the current map with the Merge information
             std::unique_lock<std::mutex> mergeLock(pMergeMap->mMutexMapUpdate); // We remove the Kfs and MPs in the merged area from the old map
@@ -937,7 +960,15 @@ namespace EdgeSLAM {
                 pCurrentMap->RemoveMapPoint(pMPi);
             }
 
-            //map manager에 구현 
+            //map manager에 구현
+            auto spAllDevices = pCurrentMap->mSetConnectedDevices.Get();
+            for (auto user : spAllDevices) {
+                sys->RemoveMap(user->userName);
+                sys->AddMap(user->userName, pMergeMap);
+                user->SetMap(pMergeMap);
+                pCurrentMap->RemoveDevice(user);
+                pMergeMap->AddDevice(user);
+            }
             mpMapManager->ChangeMap(pMergeMap);
             mpMapManager->SetMapBad(pCurrentMap);
             pMergeMap->IncreaseChangeIndex();
@@ -1002,7 +1033,10 @@ namespace EdgeSLAM {
         
         Optimizer::LocalBundleAdjustment(pKF, vpLocalCurrentWindowKFs, vpMergeConnectedKFs, &bStop,ts);
 
+        pCurrentMap->mLCState = (LoopClosingState::merged);
+
         // Loop closed. Release Local Mapping.
+        std::cout << "MapMerge = " << pMergeMap->mnId << " " << nBeforeID << "==" << pMergeMap->GetAllKeyFrames().size()<< ", " << nBeforeKF <<" "<< pCurrentMap->GetAllKeyFrames().size() << std::endl;
         map->Release();
 
         //Update the non critical area from the current map to the merged map
@@ -1011,6 +1045,7 @@ namespace EdgeSLAM {
 
         if (vpCurrentMapKFs.size() == 0) {}
         else {
+            std::cout << "LoopV3::Test::1" << std::endl;
             if (pKF->mpCamera->mCamSensor == BaseSLAM::CameraSensor::MONOCULAR)
             {
                 std::unique_lock<std::mutex> currentLock(pCurrentMap->mMutexMapUpdate); // We update the current map with the Merge information
@@ -1061,7 +1096,7 @@ namespace EdgeSLAM {
                     pMPi->UpdateNormalAndDepth();
                 }
             }
-
+            std::cout << "LoopV3::Test::2" << std::endl;
 
             map->RequestStop();
             
@@ -1095,9 +1130,9 @@ namespace EdgeSLAM {
                     pCurrentMap->RemoveMapPoint(pMPi);
                 }
             }
+            map->Release();
+            std::cout << "LoopV3::Test::3" << std::endl;
         }
-
-        map->Release();
 
         ////해결해야 함.
         if (bRelaunchBA && (pCurrentMap->KeyFramesInMap() < 200 && mpMapManager->CountMaps() == 1))
@@ -1114,9 +1149,8 @@ namespace EdgeSLAM {
 
         pCurrentMap->IncreaseChangeIndex();
         pMergeMap->IncreaseChangeIndex();
-
+        pMergeMap->mnNumLoopClosingFrames--;
         mpMapManager->RemoveBadMaps();
-
     }
 
     void LoopCloserV3::SearchAndFuse(const KeyFrameAndPose& CorrectedPosesMap, std::vector<MapPoint*>& vpMapPoints)
