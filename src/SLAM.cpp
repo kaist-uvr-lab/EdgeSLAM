@@ -19,6 +19,7 @@
 #include <io.h>
 #include <direct.h>
 #include <KeyFrameDB.h>
+#include <TrafficMeter.h>   // 2026-07-17: traffic.csv Î•º Ïã§Ï†ú Í≥ÑÏ∏°Í∏∞Ïóê Ïó∞Í≤∞
 
 namespace EdgeSLAM {
 
@@ -44,7 +45,7 @@ namespace EdgeSLAM {
 	void SLAM::Init() {
 		LoadVocabulary();
 		
-		////¿Ã∞≈ ºˆ¡§ « ø‰
+		////ÔøΩÃ∞ÔøΩ ÔøΩÔøΩÔøΩÔøΩ ÔøΩ øÔøΩ
 		Segmentator::Init();
 		mpInitializer = new Initializer();
 		mpTracker = new Tracker();
@@ -83,7 +84,7 @@ namespace EdgeSLAM {
 		//Tracker::Track(pool, this, id, user, img, ts);
 	}
 	
-	void SLAM::InitVisualizer(std::string user, std::string name, int w, int h) {
+	void SLAM::InitVisualizer(std::string user, std::string name, int w, int h, bool _bsave, int _inc) {
 		/*if (bVis)
 			return;*/
 		if (w < 1 || h < 1 || w > 10000 || h > 10000)
@@ -95,7 +96,7 @@ namespace EdgeSLAM {
 			mpVisualizer = new Visualizer(this);
 			pMap->mpVisualizer = mpVisualizer;
 			std::cout << "1 = " <<w<<" "<<h << std::endl;
-			pMap->mpVisualizer->Init(w, h);
+			pMap->mpVisualizer->Init(w, h, _bsave, _inc);
 			std::cout << "2" << std::endl;
 			//mptVisualizer = new std::thread(&EdgeSLAM::Visualizer::Run, mpVisualizer);
 			new std::thread(&EdgeSLAM::Visualizer::Run, pMap->mpVisualizer);
@@ -265,13 +266,36 @@ namespace EdgeSLAM {
 		mnVisID = 0;
 		for (auto iter = mapUserLists.begin(), iend = mapUserLists.end(); iter != iend; iter++) {
 			auto user = iter->second;
-			if (user->mbMapping)
-				continue;
+			/*if (user->mbMapping)
+				continue;*/
 			user->SetVisID(mnVisID);
 			mnVisID++;
 		}  
 	}
+	void SLAM::VisualizeMatchingImage(cv::Mat& res, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color)
+	{
+		int w = res.cols;
+		int h = res.rows / 2;
+		cv::Rect uRect(0, 0, w,h);
+		cv::Rect lRect(0, h, w,h);
+		
+		cv::Point2f lpt(0, h);
+		for (auto pair : vecMatches) {
+			auto pt1 = pair.first;
+			auto pt2 = pair.second;
+			cv::line(res, pt1, pt2 + lpt, color, 3);
+			cv::circle(res, pt1, 5, cv::Scalar(0, 0, 255), 2);
+			cv::circle(res, pt2 + lpt, 5, cv::Scalar(0, 0, 255), 2);
+		}
 
+		if (vid < 0)
+			return;
+		cv::Mat vis1 = res(uRect);
+		cv::Mat vis2 = res(lRect);
+
+		VisualizeImage(name, vis1, vid);
+		VisualizeImage(name, vis2, vid + 1);
+	}
 	void SLAM::VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color)
 	{
 		cv::Rect uRect(0, 0, src1.cols, src1.rows);
@@ -295,9 +319,9 @@ namespace EdgeSLAM {
 		VisualizeImage(name, vis1, vid);
 		VisualizeImage(name, vis2, vid+1);
 	}
-	//t¿œ ∂ß ∆Æ∑°≈∑ √‚∑¬
-	//f¿œ ∂ß ≥™∏”¡ˆ √‚∑¬
-	//øﬁ¬ ¿∫ Ω√∞¢»≠, ø¿∏•¬ ¿∫ ±‚±‚ ¿ßƒ° √‚∑¬«œ±‚
+	//tÔøΩÔøΩ ÔøΩÔøΩ ∆ÆÔøΩÔøΩ≈∑ ÔøΩÔøΩÔøΩ
+	//fÔøΩÔøΩ ÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩ
+	//ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩ√∞ÔøΩ»≠, ÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩ ÔøΩÔøΩƒ° ÔøΩÔøΩÔøΩÔøΩœ±ÔøΩ
 	void SLAM::RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data) {
 		auto pMap = GetMap(mapName);
 		pMap->mpVisualizer->RegisterVisualData(keyword, data);
@@ -384,19 +408,24 @@ namespace EdgeSLAM {
 			EvaluationLatency.Clear();
 		}
 		{
-			std::ofstream file;
-			std::stringstream ss;
-			ss << "../bin/time/traffic.csv";
-			file.open(ss.str(), std::ios::app);
+			// 2026-07-17 [ÏàòÏ†ï]
+			//   Í∏∞Ï°¥ ÏΩîÎìúÎäî EvaluationTraffic ÏùÑ traffic.csv Î°ú Îç§ÌîÑÌñàÏúºÎÇò
+			//   `EvaluationTraffic.push_back` Ïù¥ Ìä∏Î¶¨ Ïñ¥ÎîîÏóêÎèÑ ÏóÜÏñ¥ÏÑú Ìï≠ÏÉÅ Îπà ÌååÏùºÏù¥ÏóàÎã§.
+			//   ‚Üí ÎÖºÎ¨∏ Ìä∏ÎûòÌîΩ ÌëúÎ•º ÎßåÎì† ÏΩîÎìú Í≤ΩÎ°úÍ∞Ä ÌòÑÏû¨ Ìä∏Î¶¨Ïóê ÏóÜÏóàÏùå(Ïû¨ÌòÑÏÑ± Íµ¨Î©ç).
+			//   Ïã§Ï†ú Í≥ÑÏ∏°ÏùÄ WebAPI::Send (Î™®Îì† HTTP Ìä∏ÎûòÌîΩÏùò Îã®Ïùº Í¥ÄÎ¨∏) Ïóê Í±¥ TrafficMeter Í∞Ä ÌïúÎã§.
+			TrafficMeter::Dump("../bin/time/traffic.csv");
+			TrafficMeter::DumpSummary("../bin/time/traffic_summary.csv");
 
-			ss.str("");
+			// Î†àÍ±∞Ïãú Í≤ΩÎ°ú Ïú†ÏßÄ (ÎàÑÍµ∞Í∞Ä ÎÇòÏ§ëÏóê push_back ÌïòÎ©¥ Í∞ôÏù¥ ÎÇòÍ∞ÄÎèÑÎ°ù)
 			auto vecDatas = EvaluationTraffic.get();
-			for (int i = 0, N = vecDatas.size(); i < N; i++) {
-				ss << vecDatas[i];
+			if (!vecDatas.empty()) {
+				std::ofstream file("../bin/time/traffic_legacy.csv", std::ios::app);
+				std::stringstream ss;
+				for (int i = 0, N = vecDatas.size(); i < N; i++) ss << vecDatas[i];
+				file.write(ss.str().c_str(), ss.str().size());
+				file.close();
+				EvaluationTraffic.Clear();
 			}
-			file.write(ss.str().c_str(), ss.str().size());
-			file.close();
-			EvaluationTraffic.Clear();
 		}
 		return;
 	}
@@ -537,7 +566,7 @@ namespace EdgeSLAM {
 		}
 		return mpMapManager->GetCurrentMap();
 	}
-	//∏ ¿« ªÁøÎ¿⁄ ø¨∞· ¡¶∞≈
+	//ÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩ ÔøΩÔøΩÔøΩÔøΩ
 	void SLAM::RemoveMap(std::string name) {
 		if (CheckUser(name))
 			mpMapManager->EraseMap(name);

@@ -35,6 +35,7 @@
 #include <Optimize/seven_dof_expmap.h>
 
 namespace EdgeSLAM {
+
 	void Optimizer::GlobalBundleAdjustemnt(Map* pMap, int nIterations, bool* pbStopFlag, const unsigned long nLoopKF, const bool bRobust)
 	{
 		std::vector<KeyFrame*> vpKFs = pMap->GetAllKeyFrames();
@@ -227,6 +228,8 @@ namespace EdgeSLAM {
 		}
 
 	}
+
+	
 
 	int Optimizer::PoseOptimization(Frame* pFrame)
 	{

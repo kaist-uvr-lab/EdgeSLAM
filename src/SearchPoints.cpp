@@ -1465,7 +1465,7 @@ namespace EdgeSLAM {
 								continue;
 						}
 
-						if (  (kp1, kp2, F12, pKF2))
+						if (CheckDistEpipolarLine(kp1, kp2, F12, pKF2))
 						{
 							bestIdx2 = idx2;
 							bestDist = dist;

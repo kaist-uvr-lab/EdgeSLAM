@@ -32,6 +32,10 @@ namespace EdgeSLAM {
 	class ObjectNode;
 	class Node;
 
+	namespace Visualization {
+		class VisObject;
+	}
+
 	class SLAM {
 		
 	public:
@@ -43,11 +47,11 @@ namespace EdgeSLAM {
 		void TrackOXR(int id, std::string user, double ts = 0.0);
 		void Track(int id, std::string user, const cv::Mat& img, double ts = 0.0);
 		void LoadVocabulary();
-		void InitVisualizer(std::string user,std::string name, int w, int h);
+		void InitVisualizer(std::string user,std::string name, int w, int h, bool _bSave = false, int _inc = 20);
 	public:
 		ThreadPool::ThreadPool* pool;
 		Initializer* mpInitializer;
-		Tracker* mpTracker;
+		Tracker* mpTracker;  
 		LocalMapper* mpLocalMapper;
 		LoopCloser* mpLoopCloser;
 		LoopCloserV3* mpLoopCloserV3;
@@ -55,7 +59,7 @@ namespace EdgeSLAM {
 		FeatureTracker* mpFeatureTracker;
 		KeyFrameDB* mpKeyFrameDB;
 		Visualizer* mpVisualizer;
-		DBoW3::Vocabulary* mpDBoWVoc;
+		DBoW3::Vocabulary* mpDBoWVoc; 
 		//ORBVocabulary* mpDBoWVoc;
 	public:
 		std::thread* mptVisualizer;
@@ -78,6 +82,7 @@ namespace EdgeSLAM {
 		Map* GetMap(std::string name);
 		void RemoveMap(std::string name);
 
+		void VisualizeMatchingImage(cv::Mat& res, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color = cv::Scalar(255, 255, 0));
 		void VisualizeMatchingImage(cv::Mat& res, const cv::Mat& src1, const cv::Mat& src2, const std::vector<std::pair<cv::Point2f, cv::Point2f>>& vecMatches, std::string name, int vid, cv::Scalar color = cv::Scalar(255,255,0));
 		void RegistVisualData(std::string mapName, std::string keyword, const cv::Mat& data);
 		void VisualizeImage(std::string mapName, const cv::Mat& src, int vid);
@@ -92,6 +97,11 @@ namespace EdgeSLAM {
 		ConcurrentVector<std::string>  EvaluationVirtualObjectLatency;
 		ConcurrentVector<std::string>  EvaluationLatency;
 		ConcurrentVector<std::string>  EvaluationTraffic;
+
+		//Visualization Object
+		ConcurrentMap<int, Visualization::VisObject*> mMapNDevices, mObjects;
+		ConcurrentVector<cv::Mat> mVisDenseMP;
+		ConcurrentVector<cv::Vec3b> mVisDenseColor;
 
 	private:
 		/*std::mutex mMutexUserList, mMutexMapList;

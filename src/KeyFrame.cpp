@@ -181,6 +181,29 @@ namespace EdgeSLAM {
 		}
 	}
 	
+	void KeyFrame::ComputeStereoFromRGBD(const cv::Mat& imDepth)
+	{
+		mvuRight = std::vector<float>(N, -1);
+		mvDepth = std::vector<float>(N, -1);
+
+		for (int i = 0; i < N; i++)
+		{
+			const cv::KeyPoint& kp = mvKeys[i];
+			const cv::KeyPoint& kpU = mvKeysUn[i];
+
+			const float& v = kp.pt.y;
+			const float& u = kp.pt.x;
+
+			const float d = imDepth.at<float>(v, u);
+
+			if (d > 0)
+			{
+				mvDepth[i] = d;
+				mvuRight[i] = kpU.pt.x - mbf / d;
+			}
+		}
+	}
+
 	cv::Mat KeyFrame::UnprojectStereo(int i, const cv::Mat& Rwc, const cv::Mat& twc)
 	{
 		const float z = mvDepth[i];

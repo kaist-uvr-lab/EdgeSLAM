@@ -769,7 +769,7 @@ namespace EdgeSLAM{
 			//std::cout << "prev match = " <<cur->mnFrameID<< " = " << res << " " << nopt << std::endl;
 		}
 		return nopt >=10;
-	}
+	} 
 	bool Tracker::TrackWithKeyFrame(KeyFrame* ref, Frame* cur){
 		return false;
 	}

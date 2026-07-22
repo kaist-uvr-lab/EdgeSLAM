@@ -9,11 +9,13 @@
 #include <Segmentator.h>
 #include <unordered_set>
 
+#include <vis/VisObject.h>
+
 namespace EdgeSLAM {
 	Visualizer::Visualizer() {
 
 	}
-	Visualizer::Visualizer(SLAM* pSystem):mpSystem(pSystem), mpMap(nullptr), mnVisScale(20), mnDisplayX(0), mnDisplayY(0), mbDoingProcess(false), mnVisMode(0){
+	Visualizer::Visualizer(SLAM* pSystem):mpSystem(pSystem), mpMap(nullptr), mnVisScale(1000), mnDisplayX(0), mnDisplayY(0), mbDoingProcess(false), mnVisMode(0){
 
 	}
 	Visualizer::~Visualizer(){}
@@ -131,9 +133,12 @@ namespace EdgeSLAM {
 	}
 
 	int nOutputImages = 0;
-	void Visualizer::Init(int w, int h){
+	void Visualizer::Init(int w, int h, bool _bSave, int _inc){
 		mnWidth = w;
 		mnHeight = h;
+
+		mbSaveVisImage = _bSave;
+		mnIncForSaveImg = _inc;
 
 		mVisPoseGraph = cv::Mat(mnHeight * 2, mnWidth * 2, CV_8UC3, cv::Scalar(255, 255, 255));
 		rectangle(mVisPoseGraph, cv::Rect(0, 0, 50, 50), cv::Scalar(255, 255, 0), -1);
@@ -257,7 +262,7 @@ namespace EdgeSLAM {
 		cv::imshow(strWindowName, mOutputImage);
 		cv::moveWindow(strWindowName, mnDisplayX, mnDisplayY);
 		float mapControlData[9] = { 0.0, };
-		mapControlData[8] = -90.0;
+		mapControlData[8] = 0.0;//-90.0;
 		mapControlData[0] = mnWidth;
 		mapControlData[1] = mnVisScale;
 		cv::setMouseCallback(strWindowName, EdgeSLAM::Visualizer::CallBackFunc, (void*)mapControlData);
@@ -341,6 +346,7 @@ namespace EdgeSLAM {
 					}
 					std::vector<MapPoint*>().swap(mmpMap);
 				}
+				if(true)
 				{
 					auto KFs = map->GetAllKeyFrames();
 					for (int i = 0, iend = KFs.size(); i < iend; i++) {
@@ -564,6 +570,7 @@ namespace EdgeSLAM {
 							cv::line(tempVis, pt1, dirPtX1, cv::Scalar(0, 0, 255), 2);
 						}
 					}
+
 					{
 						////device testa
 						cv::Mat T2 = user->GetPose();
@@ -592,7 +599,27 @@ namespace EdgeSLAM {
 						cv::line(tempVis, pt1, dirPtX1, cv::Scalar(0, 0, 255), 2);
 						std::stringstream ss;
 						ss << user->userName;
-						cv::putText(tempVis, ss.str(), cv::Point(pt1.x, pt1.y - 5), cv::FONT_HERSHEY_SIMPLEX, 0.8, cv::Scalar(0,0,255),2);
+						
+						//cv::putText(tempVis, ss.str(), cv::Point(pt1.x, pt1.y - 5), cv::FONT_HERSHEY_SIMPLEX, 0.8, cv::Scalar(0,0,255),2);
+					}
+
+					{
+						{
+							std::map<int, cv::Mat> contentDatas;
+							if (mpSystem->TemporalDatas2.Count("content"))
+								contentDatas = mpSystem->TemporalDatas2.Get("content");
+							for (auto jter = contentDatas.begin(), jend = contentDatas.end(); jter != jend; jter++) {
+								int id = jter->first;
+								auto x3D = contentDatas[id];
+								cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
+								cv::Mat tempPt(tpt);
+								cv::Mat aaa = T * tempPt;
+								tpt.x = aaa.at<float>(0);
+								tpt.y = aaa.at<float>(1);
+								tpt += mVisMidPt;
+								cv::circle(tempVis, tpt, 5, cv::Scalar(0, 255, 255), -1);
+							}
+						}
 					}
 
 					//{
@@ -651,8 +678,77 @@ namespace EdgeSLAM {
 				}
 				std::vector<User*>().swap(vpUsers);
 			}
+			{
+				//vis dense
+				auto nVisMP = mpSystem->mVisDenseMP.size();
+				for (int i = 0; i < nVisMP; i++)
+				{
+					cv::Mat x3D = mpSystem->mVisDenseMP.get(i);
+					cv::Vec3b color = mpSystem->mVisDenseColor.get(i);
 
+					cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
+					cv::Mat tempPt(tpt);
+					cv::Mat aaa = T * tempPt;
+					tpt.x = aaa.at<float>(0);
+					tpt.y = aaa.at<float>(1);
+					tpt += mVisMidPt;
+					cv::circle(tempVis, tpt, 3, color, -1);
+				}
+			}
+			{
+				//object visualization
+				auto mapGOs = mpSystem->mObjects.Get();
+				for (auto pair : mapGOs)
+				{
+					auto p = pair.second;
+					if (true)
+					{
+						cv::Mat data;
+						p->GetData(data);
+						p->mbNeedVis = false;
+
+						//visualization
+						std::vector<cv::Point2f> points2d;
+						cv::Point2f center(0,0);
+						//cv::projectPoints(points3d, R, t, K, cv::Mat(), points2d);
+
+						for (int i = 0; i < data.rows; i++)
+						{
+							cv::Mat x3D = data.row(i).clone();
+							cv::Point2f tpt = cv::Point2f(x3D.at<float>(mnAxis1) * mnVisScale, x3D.at<float>(mnAxis2) * mnVisScale);
+							cv::Mat tempPt(tpt);
+							cv::Mat aaa = T * tempPt;
+							tpt.x = aaa.at<float>(0);
+							tpt.y = aaa.at<float>(1);
+							tpt += mVisMidPt;
+							points2d.push_back(tpt);
+							center.x += tpt.x;
+							center.y += tpt.y;
+						}
+
+						center.x /= data.rows;
+						center.y /= data.rows;
+
+						// 타원체 윤곽선 그리기
+						for (size_t i = 0; i < points2d.size() - 1; i++) {
+							//std::cout << "go::vis::points::" << points2d[i] << std::endl;
+							cv::line(tempVis, points2d[i], points2d[i + 1], cv::Scalar(0, 255, 0), 3);
+						}
+						cv::putText(tempVis, std::to_string(p->id), center, 2, 1.1, cv::Scalar(255, 0, 0), 2);
+					}
+				}
+			}
+
+			//최종 이미지 회전
+			/*auto tempMidPt = cv::Point2f(mnHeight, mnWidth);
+			cv::Mat warmImg = cv::Mat::zeros(mnWidth * 2, mnHeight * 2, CV_8UC3);
+			cv::Mat MM = cv::getRotationMatrix2D(tempMidPt, 90.0, 1.0);
+			cv::warpAffine(tempVis, warmImg, MM, cv::Size(mnWidth*2, mnHeight*2));*/
+			
+			//이미지 반전
+			//cv::flip(tempVis, tempVis, 0);
 			SetOutputImage(tempVis, nOutputImages);
+
 			////////Update Map Visualizer
 			int N = mvOutputImgs.size();
 			for (int i = 0; i < N; i++) {
@@ -686,18 +782,19 @@ namespace EdgeSLAM {
 				mMappingImg.copyTo(mOutputImage(mvRects[5]));
 			}*/
 			
-			///////save image
-			//nMapImageID++;
-			//if (nMapImageID % 20 == 0) {
-			//	std::stringstream sss;
-			//	sss << "../../bin/img/Map/" << nMapImageID << ".jpg";
-			//	cv::imwrite(sss.str(), mOutputImage);
-			//}
-			///////save image
 			cv::Mat tempVisImage;
 			//cv::resize(mOutputImage, tempVisImage, mOutputImage.size()/2);
 			cv::resize(mOutputImage, tempVisImage, cv::Size(mOutputImage.cols*0.75, mOutputImage.rows*0.75));
 			imshow(strWindowName, tempVisImage);
+			if (mbSaveVisImage)
+			{
+				nMapImageID++;
+				if (nMapImageID % mnIncForSaveImg == 0) {
+					std::stringstream sss;
+					sss << "../res/vis/vis_" << nMapImageID << ".jpg";
+					cv::imwrite(sss.str(), mOutputImage);
+				}
+			}
 			auto key = cv::waitKey(10);
 			if (key == '1') {
 				std::cout << "1" << std::endl;

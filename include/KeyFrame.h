@@ -31,6 +31,7 @@ namespace EdgeSLAM {
 	public:
 		bool is_in_image(float x, float y, float z = 1.0);
 		void reset_map_points();
+		void ComputeStereoFromRGBD(const cv::Mat& imDepth);
 		cv::Mat UnprojectStereo(int i, const cv::Mat& Rwc, const cv::Mat& twcs);
 	public:
 		// Covisibility graph functions

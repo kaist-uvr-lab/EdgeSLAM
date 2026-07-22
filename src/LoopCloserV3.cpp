@@ -231,9 +231,9 @@ namespace EdgeSLAM {
             pKeyFrameDB->DetectNBestCandidates(kf, vpLoopBowCand, vpMergeBowCand, 3);
             //std::cout << "LoopV3::DetectNBestCandidates::" << vpLoopBowCand.size() << " " << vpMergeBowCand.size() << std::endl;
         }
-
+         
         // Check the BoW candidates if the geometric candidate list is empty
-        //Loop candidates
+        //Loop candidates  
         if (!bLoopDetectedInKF && !vpLoopBowCand.empty())
         {
             bLoopDetected = DetectCommonRegionsFromBoW(kf, vpLoopBowCand, pLastMap->mpLoopMatchedKF, pLastMap->mpLoopLastCurrentKF, pLastMap->mg2oLoopSlw, pLastMap->mnLoopNumCoincidences, pLastMap->mvpLoopMPs, pLastMap->mvpLoopMatchedMPs);
